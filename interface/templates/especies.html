@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block titulo %}Espécies{% endblock %}
+{% block pagina_topo %}Cadastros · Espécies{% endblock %}
+{% block pagina %}Espécies cadastradas{% endblock %}
+{% block acoes %}
+<button class="botao" onclick="novaEspecie()">+ Nova espécie</button>
+{% endblock %}
+{% block conteudo %}
+
+{% if especies %}
+<section class="tabela-painel">
+  <div class="tabela-painel-cabecalho">
+    <div><h2>Lista de espécies</h2><p>Tipos cadastrados e regras de precificação</p></div>
+    <div class="tabela-controle"><span>Exibir</span><select aria-label="Quantidade de registros por página"><option>30</option><option>50</option><option>100</option></select><span>registros por página</span></div>
+  </div>
+  <div class="tabela-scroll">
+    <table class="tabela tabela-historico tabela-cadastro tabela-especies">
+      <thead><tr><th>Código</th><th>Nome</th><th>Tipo</th><th>Detalhes / precificação</th><th>Ações</th></tr></thead>
+      <tbody>
+        {% for especie in especies %}
+        <tr>
+          <td class="codigo-coluna">{{ '%06d' | format(especie.id) }}</td>
+          <td class="nome-coluna">{{ especie.nome }}</td>
+          <td><span class="etiqueta {{ especie.TIPO }}">{{ {'cao': 'Cão', 'gato': 'Gato', 'especie': 'Genérica'}[especie.TIPO] }}</span></td>
+          <td><span class="descricao-tabela">{{ especie.detalhes() }}</span><br><span class="valor-tabela">1 procedimento: <strong>R$ {{ especie.calcular_valor(1) | round(2) }}</strong></span></td>
+          <td class="acoes"><a class="acao-icone" title="Editar" href="{{ url_for('editar_especie', especie_id=especie.id) }}"><span class="material-symbols-outlined">edit</span></a><button class="acao-icone acao-perigo" title="Remover" type="button" data-nome="{{ especie.nome }}" data-url="{{ url_for('remover_especie', especie_id=especie.id) }}" onclick="pedirRemocao(this)"><span class="material-symbols-outlined">delete</span></button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<div class="vazio">
+  Nenhuma espécie cadastrada ainda.
+  <a href="{{ url_for('nova_especie') }}">Cadastrar a primeira espécie</a>.
+</div>
+{% endif %}
+
+{# ---------------- modal de cadastro/edição de espécie ---------------- #}
+<div class="modal" id="modal-especie" {% if modal %}data-modal-aberto="modal-especie"{% endif %}>
+  <div class="modal-caixa">
+    <div class="modal-cabecalho">
+      <h3>{{ 'Editar espécie' if modal == 'editar' else 'Cadastrar espécie' }}</h3>
+      <button class="modal-fechar" onclick="fecharModal('modal-especie')">×</button>
+    </div>
+    <form method="post" action="{{ form_action }}">
+      <div class="modal-corpo">
+        <div class="campo">
+          <label for="es-tipo">Tipo de cadastro *</label>
+          {% if modal == 'editar' %}
+          {# na edição o tipo permanece fixo (mudaria a subclasse) #}
+          <input type="hidden" name="tipo" value="{{ valores.get('tipo', 'especie') }}">
+          <select id="es-tipo" disabled>
+            {% for valor, rotulo in opcoes_tipo %}
+            <option value="{{ valor }}" {% if valores.get('tipo', 'especie') == valor %}selected{% endif %}>{{ rotulo }}</option>
+            {% endfor %}
+          </select>
+          <span class="dica">O tipo não pode ser alterado na edição.</span>
+          {% else %}
+          <select id="es-tipo" name="tipo" required onchange="mostrarCampos()">
+            {% for valor, rotulo in opcoes_tipo %}
+            <option value="{{ valor }}" {% if valores.get('tipo', 'especie') == valor %}selected{% endif %}>{{ rotulo }}</option>
+            {% endfor %}
+          </select>
+          {% endif %}
+        </div>
+
+        <div class="campo">
+          <label for="es-nome">Nome da espécie *</label>
+          <input type="text" id="es-nome" name="nome" required maxlength="80"
+                 placeholder="Ex.: Gato Doméstico" value="{{ valores.get('nome', '') }}">
+        </div>
+
+        <div class="campo">
+          <label for="es-vc">Valor da consulta (R$) *</label>
+          <input type="number" id="es-vc" name="valor_consulta" required min="0" step="0.01"
+                 value="{{ valores.get('valor_consulta', '80.00') }}">
+        </div>
+
+        <div class="campo">
+          <label for="es-vp">Valor por procedimento (R$) *</label>
+          <input type="number" id="es-vp" name="valor_procedimento" required min="0" step="0.01"
+                 value="{{ valores.get('valor_procedimento', '50.00') }}">
+        </div>
+
+        {# campos variam conforme o tipo escolhido (5.2) #}
+        <div class="campo campo-dinamico" id="campo-porte">
+            <label for="es-porte">Porte do animal (Cão) *</label>
+          <select id="es-porte" name="porte">
+            {% for p in opcoes_porte %}
+            <option value="{{ p }}" {% if valores.get('porte') == p %}selected{% endif %}>
+              {{ p }} (+{{ {'pequeno': '0%', 'medio': '20%', 'grande': '50%'}[p] }} na consulta)
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="campo campo-dinamico checkbox" id="campo-manejo">
+          <input type="checkbox" id="es-manejo" name="manejo_especial"
+                 {% if valores.get('manejo_especial') %}checked{% endif %}>
+           <label for="es-manejo">Manejo especial (Gato agitado/agressivo) — taxa fixa de R$ 40,00</label>
+        </div>
+      </div>
+      <div class="modal-rodape">
+        <button class="botao claro" type="button" onclick="fecharModal('modal-especie')">Cancelar</button>
+        <button class="botao primario" type="submit">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function mostrarCampos() {
+  var sel = document.getElementById('es-tipo');
+  var tipo = sel ? sel.value : 'especie';
+  document.getElementById('campo-porte').style.display =
+    (tipo === 'cao') ? 'flex' : 'none';
+  document.getElementById('campo-manejo').style.display =
+    (tipo === 'gato') ? 'flex' : 'none';
+}
+function novaEspecie() {
+  var form = document.querySelector('#modal-especie form');
+  form.reset();
+  form.action = "{{ url_for('nova_especie') }}";
+  document.querySelector('#modal-especie h3').textContent = 'Cadastrar espécie';
+  mostrarCampos();
+  abrirModal('modal-especie');
+}
+mostrarCampos();
+</script>
+{% endblock %}

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block titulo %}Novo atendimento{% endblock %}
+{% block pagina_topo %}Atendimentos · Novo{% endblock %}
+{% block pagina %}Registrar atendimento{% endblock %}
+{% block acoes %}
+<button class="botao" type="button" onclick="abrirModal('modal-atendimento')">+ Novo atendimento</button>
+{% endblock %}
+{% block conteudo %}
+
+{% if animais %}
+<div class="painel atendimento-inicio">
+  <div class="atendimento-inicio-icone">
+    <span class="material-symbols-outlined">medical_services</span>
+  </div>
+  <div>
+    <h2>Atendimento veterinário</h2>
+    <p class="subtitulo">Selecione um animal e informe os procedimentos para calcular o valor.</p>
+  </div>
+  <button class="botao primario" type="button" onclick="abrirModal('modal-atendimento')">
+    Iniciar atendimento
+  </button>
+</div>
+
+{# ---------------- primeira etapa: dados do atendimento ---------------- #}
+{% include '_modal_atendimento.html' %}
+
+{# ---------------- segunda etapa: revisão e confirmação ---------------- #}
+{% if atendimento %}
+<div class="modal" id="modal-confirmacao" data-modal-aberto="modal-confirmacao">
+  <div class="modal-caixa">
+    <div class="modal-cabecalho">
+      <div>
+        <h3>Revisar atendimento</h3>
+        <span class="modal-etapa">Etapa 2 de 2 · Confirmação</span>
+      </div>
+      <button class="modal-fechar" type="button" onclick="fecharModal('modal-confirmacao')">×</button>
+    </div>
+    <div class="modal-corpo">
+      <div class="resumo-cabecalho">
+        <span class="material-symbols-outlined">fact_check</span>
+        <span>Confira os dados antes de registrar</span>
+      </div>
+      <ul class="resumo resumo-composicao">
+        <li><span>Animal</span><strong>{{ animal.nome }}</strong></li>
+        <li><span>Tutor</span><strong>{{ animal.tutor }}</strong></li>
+        <li><span>Espécie</span><strong>{{ animal.especie.nome }}</strong></li>
+        <li>
+          <span>Consulta</span>
+          <strong>R$ {{ '%.2f' | format(composicao.consulta_base) }}</strong>
+        </li>
+        {% if composicao.adicional_porte > 0 %}
+        <li>
+          <span>Acréscimo de porte ({{ '%.0f' | format(animal.especie.acrecimo_percentual * 100) }}%)</span>
+          <strong>+ R$ {{ '%.2f' | format(composicao.adicional_porte) }}</strong>
+        </li>
+        {% endif %}
+        <li>
+          <span>Procedimentos</span>
+          <strong>{{ composicao.qtd_procedimentos }} × R$ {{ '%.2f' | format(composicao.valor_unitario) }} = R$ {{ '%.2f' | format(composicao.subtotal_procedimentos) }}</strong>
+        </li>
+        {% if composicao.taxa_manejo > 0 %}
+        <li>
+          <span>Manejo especial</span>
+          <strong>+ R$ {{ '%.2f' | format(composicao.taxa_manejo) }}</strong>
+        </li>
+        {% endif %}
+        <li class="destaque"><span>Valor total</span><strong>R$ {{ '%.2f' | format(atendimento.valor) }}</strong></li>
+      </ul>
+      <p class="detalhe-polimorfico">{{ animal.especie.imprimir_detalhes(atendimento) }}</p>
+      <div class="etapas-atendimento">
+        <span class="etapa concluida"><b>✓</b> Dados</span>
+        <span class="linha concluida"></span>
+        <span class="etapa ativa"><b>2</b> Confirmar</span>
+      </div>
+    </div>
+    <div class="modal-rodape">
+      <button class="botao claro" type="button" onclick="fecharModal('modal-confirmacao')">Voltar e editar</button>
+      <form method="post" action="{{ url_for('registrar_atendimento') }}"
+            onsubmit="return confirmarRegistro(this)" style="display:inline">
+        <input type="hidden" name="animal_id" value="{{ animal.id }}">
+        <input type="hidden" name="qtd_procedimentos" value="{{ atendimento.qtd_procedimentos }}">
+        <button class="botao primario" type="submit">
+          <span class="material-symbols-outlined">check</span> Confirmar e registrar
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% else %}
+<div class="vazio">
+  Nenhum animal cadastrado.
+  <a href="{{ url_for('novo_animal') }}">Cadastrar animal</a> antes de
+  registrar um atendimento.
+</div>
+{% endif %}
+
+<script>
+function confirmarRegistro(form) {
+  var botao = form.querySelector('button[type="submit"]');
+  if (form.dataset.enviando === 'true') return false;
+  form.dataset.enviando = 'true';
+  botao.disabled = true;
+  botao.innerHTML = '<span class="material-symbols-outlined">progress_activity</span> Registrando...';
+  return true;
+}
+</script>
+{% endblock %}

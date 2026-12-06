@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block titulo %}Dashboard{% endblock %} | Clínica Veterinária</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo-veterinaria.png') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script>
+    (function () {
+      var tema = localStorage.getItem('clinica-tema') || 'claro';
+      document.documentElement.dataset.tema = tema;
+    }());
+  </script>
+</head>
+<body class="pagina-{{ request.endpoint|replace('_', '-') }}">
+
+{# ---------------- menu lateral (estilo dashboard) ---------------- #}
+<aside class="sidebar" id="sidebar">
+  <div class="logo">
+    <img class="logo-imagem" src="{{ url_for('static', filename='img/logo-veterinaria.png') }}" alt="Logo da Clínica Veterinária">
+    <span class="logo-label">CLÍNICA VET</span>
+  </div>
+
+  <nav class="menu">
+    <p class="menu-grupo">Aplicações</p>
+    <a href="{{ url_for('index') }}"
+       class="menu-item {{ 'ativo' if request.endpoint == 'index' }}">
+      <span class="material-symbols-outlined ic">dashboard</span><span class="menu-label">Dashboard</span>
+    </a>
+
+    <p class="menu-grupo">Cadastros</p>
+    <a href="{{ url_for('listar_animais') }}"
+       class="menu-item {{ 'ativo' if request.endpoint and request.endpoint.startswith(('listar_animais','novo_animal','editar_animal')) }}">
+      <span class="material-symbols-outlined ic">pets</span><span class="menu-label">Animais</span>
+    </a>
+    <a href="{{ url_for('listar_especies') }}"
+       class="menu-item {{ 'ativo' if request.endpoint and request.endpoint.startswith(('listar_especies','nova_especie','editar_especie')) }}">
+      <span class="material-symbols-outlined ic">category</span><span class="menu-label">Espécies</span>
+    </a>
+
+    <p class="menu-grupo">Atendimentos</p>
+    <a href="{{ url_for('historico_atendimentos') }}"
+       class="menu-item {{ 'ativo' if request.endpoint in ('historico_atendimentos','novo_atendimento','registrar_atendimento') }}">
+      <span class="material-symbols-outlined ic">medical_services</span><span class="menu-label">Atendimentos</span>
+    </a>
+  </nav>
+
+  <a class="menu-sair" href="{{ url_for('index') }}"><span class="material-symbols-outlined">logout</span><span class="menu-label">Sair</span></a>
+</aside>
+
+{# ---------------- conteúdo principal ---------------- #}
+<div class="principal">
+
+  <header class="topo">
+    <button class="hamburger" onclick="alternarMenu()" aria-label="Fixar ou recolher menu" title="Fixar/recolher menu"><span class="material-symbols-outlined">menu</span></button>
+    <span class="topo-titulo">{% block pagina_topo %}Dashboard{% endblock %}</span>
+    <div class="usuario">
+      <button class="tema-botao" id="tema-botao" type="button" onclick="alternarTema()" aria-label="Ativar modo escuro" title="Ativar modo escuro">
+        <span class="material-symbols-outlined">dark_mode</span>
+      </button>
+      <span class="material-symbols-outlined sino">notifications</span>
+      <span class="usuario-nome">Administrador</span>
+      <span class="avatar">A</span>
+    </div>
+  </header>
+
+  {# faixa azul com o título da página e ações #}
+  <div class="faixa">
+    <h1>{% block pagina %}Dashboard{% endblock %}</h1>
+    <div class="faixa-acoes">{% block acoes %}{% endblock %}</div>
+  </div>
+
+  <main class="conteudo">
+    {% block conteudo %}{% endblock %}
+  </main>
+</div>
+
+{# 5.5: notificações flutuantes, acima das modais e sem traceback #}
+{% with mensagens = get_flashed_messages(with_categories=true) %}
+  {% if mensagens %}
+  <div class="notificacoes" aria-live="polite" aria-atomic="true">
+    {% for categoria, msg in mensagens %}
+      {% set tipo = 'sucesso' if categoria == 'ok' else ('erro' if categoria == 'erro' else ('atencao' if categoria in ('aviso', 'warning') else 'info')) %}
+      {% set titulo = 'Sucesso' if tipo == 'sucesso' else ('Erro' if tipo == 'erro' else ('Atenção' if tipo == 'atencao' else 'Informação')) %}
+      {% set icone = 'check_circle' if tipo == 'sucesso' else ('error' if tipo == 'erro' else ('warning' if tipo == 'atencao' else 'info')) %}
+      <div class="notificacao notificacao-{{ tipo }}" role="alert">
+        <span class="material-symbols-outlined notificacao-icone">{{ icone }}</span>
+        <div class="notificacao-conteudo">
+          <strong>{{ titulo }}</strong>
+          <span>{{ msg }}</span>
+        </div>
+        <button class="notificacao-fechar" type="button" aria-label="Fechar notificação">×</button>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endwith %}
+
+{# ---------------- modal de confirmação de remoção (compartilhado) ---------------- #}
+<div class="modal" id="modal-remocao">
+  <div class="modal-caixa modal-pequeno">
+    <div class="modal-cabecalho perigo">
+      <h3>Confirmar remoção</h3>
+      <button class="modal-fechar" onclick="fecharModal('modal-remocao')">×</button>
+    </div>
+    <div class="modal-corpo">
+      <p id="remocao-texto">Deseja realmente remover este registro?</p>
+      <p class="modal-aviso">Esta ação não pode ser desfeita.</p>
+    </div>
+    <div class="modal-rodape">
+      <button class="botao" onclick="fecharModal('modal-remocao')">Cancelar</button>
+      <form id="remocao-form" method="post" style="display:inline">
+        <button class="botao perigo" type="submit">Sim, remover</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+function abrirModal(id) {
+  var m = document.getElementById(id);
+  if (m) m.style.display = 'flex';
+}
+function fecharModal(id) {
+  var m = document.getElementById(id);
+  if (m) m.style.display = 'none';
+}
+function inicializarAutocompletes() {
+  document.querySelectorAll('[data-autocomplete="true"]').forEach(function (input) {
+    var lista = document.getElementById(input.dataset.autocompleteList);
+    var hidden = document.getElementById(input.dataset.autocompleteHidden);
+    if (!lista || !hidden) return;
+
+    var opcoes = Array.from(lista.querySelectorAll('.autocomplete-opcao'));
+    var vazio = lista.querySelector('.autocomplete-vazio');
+
+    function atualizarLista() {
+      var termo = input.value.trim().toLowerCase();
+      var visiveis = 0;
+      opcoes.forEach(function (opcao) {
+        var aparece = !termo || opcao.dataset.search.includes(termo);
+        opcao.style.display = aparece ? 'flex' : 'none';
+        if (aparece) visiveis += 1;
+      });
+      if (vazio) vazio.style.display = visiveis ? 'none' : 'block';
+      lista.style.display = 'block';
+      input.setAttribute('aria-expanded', 'true');
+    }
+
+    input.addEventListener('focus', atualizarLista);
+    input.addEventListener('input', function () {
+      hidden.value = '';
+      atualizarLista();
+    });
+    opcoes.forEach(function (opcao) {
+      opcao.addEventListener('click', function () {
+        input.value = opcao.dataset.label;
+        hidden.value = opcao.dataset.id;
+        lista.style.display = 'none';
+        input.setAttribute('aria-expanded', 'false');
+      });
+    });
+    var formulario = input.closest('form');
+    if (formulario) {
+      formulario.addEventListener('submit', function () {
+        // Permite enviar o nome digitado sem exigir um clique na sugestão.
+        if (!hidden.value) {
+          var termoExato = input.value.trim().toLowerCase();
+          var opcaoExata = opcoes.find(function (opcao) {
+            return opcao.dataset.label.toLowerCase() === termoExato;
+          });
+          if (opcaoExata) hidden.value = opcaoExata.dataset.id;
+        }
+      });
+    }
+    document.addEventListener('click', function (evento) {
+      if (!input.parentElement.contains(evento.target)) {
+        lista.style.display = 'none';
+        input.setAttribute('aria-expanded', 'false');
+      }
+    });
+  });
+}
+// O menu inicia recolhido. O hambúrguer fixa/desfixa o menu aberto.
+function alternarMenu() {
+  var sidebar = document.getElementById('sidebar');
+  sidebar.classList.toggle('fixado');
+  sidebar.classList.toggle('aberta');
+}
+function atualizarBotaoTema() {
+  var escuro = document.documentElement.dataset.tema === 'escuro';
+  var botao = document.getElementById('tema-botao');
+  if (!botao) return;
+  botao.querySelector('.material-symbols-outlined').textContent = escuro ? 'light_mode' : 'dark_mode';
+  botao.setAttribute('aria-label', escuro ? 'Ativar modo claro' : 'Ativar modo escuro');
+  botao.title = escuro ? 'Ativar modo claro' : 'Ativar modo escuro';
+}
+function alternarTema() {
+  var atual = document.documentElement.dataset.tema === 'escuro' ? 'escuro' : 'claro';
+  var proximo = atual === 'escuro' ? 'claro' : 'escuro';
+  document.documentElement.dataset.tema = proximo;
+  localStorage.setItem('clinica-tema', proximo);
+  atualizarBotaoTema();
+}
+// Ao passar o mouse, o menu abre somente enquanto estiver sobre a lateral.
+document.addEventListener('DOMContentLoaded', function () {
+  atualizarBotaoTema();
+  inicializarAutocompletes();
+  var sidebar = document.getElementById('sidebar');
+  sidebar.addEventListener('mouseenter', function () {
+    sidebar.classList.add('hover-aberta');
+  });
+  sidebar.addEventListener('mouseleave', function () {
+    sidebar.classList.remove('hover-aberta');
+  });
+  document.querySelectorAll('.notificacao').forEach(function (notificacao) {
+    var fechar = notificacao.querySelector('.notificacao-fechar');
+    var remover = function () {
+      notificacao.classList.add('notificacao-saindo');
+      setTimeout(function () { notificacao.remove(); }, 220);
+    };
+    if (fechar) fechar.addEventListener('click', remover);
+    setTimeout(remover, 6500);
+  });
+});
+// fecha o modal ao clicar fora da caixa
+window.addEventListener('click', function (ev) {
+  if (ev.target.classList && ev.target.classList.contains('modal')) {
+    ev.target.style.display = 'none';
+  }
+});
+// monta o modal de remoção a partir do botão clicado
+function pedirRemocao(btn) {
+  document.getElementById('remocao-texto').textContent =
+    'Deseja realmente remover "' + btn.dataset.nome + '"?';
+  document.getElementById('remocao-form').action = btn.dataset.url;
+  abrirModal('modal-remocao');
+}
+// reabre o modal de cadastro quando o servidor devolve um erro de validacao
+document.addEventListener('DOMContentLoaded', function () {
+  var aberto = document.querySelector('[data-modal-aberto]');
+  if (aberto) abrirModal(aberto.getAttribute('data-modal-aberto'));
+});
+</script>
+
+</body>
+</html>

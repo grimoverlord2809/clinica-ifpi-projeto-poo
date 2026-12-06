@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block titulo %}Atendimentos{% endblock %}
+{% block pagina_topo %}Atendimentos{% endblock %}
+{% block pagina %}Atendimentos{% endblock %}
+{% block acoes %}
+<button class="botao" type="button" onclick="abrirModal('modal-atendimento')">+ Novo atendimento</button>
+{% endblock %}
+{% block conteudo %}
+
+{# filtros opcionais: animal, tutor e data (valorizado na avaliacao) #}
+<form class="filtros filtros-historico" method="get">
+  {% set animal_selecionado = namespace(nome='') %}
+  {% for animal in animais %}
+    {% if filtros.animal_id == animal.id|string %}
+      {% set animal_selecionado.nome = animal.nome %}
+    {% endif %}
+  {% endfor %}
+  <div class="campo">
+    <label for="f-animal">Animal</label>
+    <div class="campo-autocomplete">
+      <span class="material-symbols-outlined">search</span>
+       <input type="text" id="f-animal" name="animal_nome"
+              value="{{ animal_selecionado.nome }}"
+              placeholder="Nome do animal" autocomplete="off"
+              aria-autocomplete="list" aria-controls="lista-animais-filtro"
+              data-autocomplete="true" data-autocomplete-hidden="f-animal-id"
+              data-autocomplete-list="lista-animais-filtro">
+       <input type="hidden" id="f-animal-id" name="animal_id"
+              value="{{ filtros.animal_id }}">
+       <div class="autocomplete-list" id="lista-animais-filtro"
+            role="listbox" aria-label="Animais para filtro">
+         {% for animal in animais %}
+         {% set especie_nome = animal.especie.nome if animal.especie else 'sem espécie' %}
+         <button type="button" class="autocomplete-opcao"
+                 role="option" data-id="{{ animal.id }}"
+                 data-label="{{ animal.nome }}"
+                 data-search="{{ (animal.nome ~ ' ' ~ animal.tutor ~ ' ' ~ especie_nome)|lower }}">
+           <strong>{{ animal.nome }}</strong>
+           <span>{{ animal.tutor }} — {{ especie_nome }}</span>
+         </button>
+         {% endfor %}
+         <div class="autocomplete-vazio">Nenhum animal encontrado.</div>
+       </div>
+    </div>
+  </div>
+  <div class="campo">
+    <label for="f-tutor">Tutor</label>
+    <input type="text" id="f-tutor" name="tutor" value="{{ filtros.tutor }}"
+           placeholder="Nome do tutor">
+  </div>
+  <div class="campo">
+    <label for="f-inicio">De</label>
+    <input type="date" id="f-inicio" name="data_inicio" value="{{ filtros.data_inicio }}">
+  </div>
+  <div class="campo">
+    <label for="f-fim">Até</label>
+    <input type="date" id="f-fim" name="data_fim" value="{{ filtros.data_fim }}">
+  </div>
+  <div class="acoes-form">
+    <button class="botao primario" type="submit">Filtrar</button>
+    <a class="botao claro" href="{{ url_for('historico_atendimentos') }}">Limpar</a>
+  </div>
+</form>
+
+{% if atendimentos %}
+<section class="tabela-painel">
+  <div class="tabela-painel-cabecalho">
+    <div>
+      <h2>Lista de atendimentos</h2>
+      <p>Serviços realizados na clínica</p>
+    </div>
+    <div class="tabela-cabecalho-acoes">
+      <div class="tabela-controle">
+        <span>Exibir</span>
+        <select aria-label="Quantidade de registros por página">
+          <option>30</option>
+          <option>50</option>
+          <option>100</option>
+        </select>
+        <span>registros por página</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabela-scroll">
+    <table class="tabela tabela-historico">
+      <thead>
+        <tr>
+          <th>Data</th><th>Animal</th><th>Tutor</th><th>Espécie</th>
+          <th>Proced.</th><th>Valor pago</th><th>Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for atendimento in atendimentos %}
+        <tr>
+          <td class="data-coluna">{{ atendimento.data_formatada }}</td>
+          <td class="nome-coluna">{{ atendimento.animal.nome }}</td>
+          <td>{{ atendimento.animal.tutor }}</td>
+          <td>
+            {% if atendimento.animal.especie %}
+            <span class="etiqueta {{ atendimento.animal.especie.TIPO }}">
+              {{ atendimento.animal.especie.nome }}
+            </span>
+            {% else %}
+            <span class="etiqueta sem-especie">Sem espécie</span>
+            {% endif %}
+          </td>
+          <td>{{ atendimento.qtd_procedimentos }}</td>
+          <td><span class="valor-badge">R$ {{ '%.2f' | format(atendimento.valor) }}</span></td>
+          <td>
+            <button class="acao-icone" type="button" title="Ver detalhes"
+                    aria-label="Ver detalhes do atendimento"
+                    onclick="abrirModal('modal-detalhes-{{ atendimento.id }}')">
+              <span class="material-symbols-outlined">visibility</span>
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<div class="vazio">Nenhum atendimento encontrado com esses filtros.</div>
+{% endif %}
+
+{% if atendimentos %}
+  {% for atendimento in atendimentos %}
+  <div class="modal" id="modal-detalhes-{{ atendimento.id }}">
+    <div class="modal-caixa">
+      <div class="modal-cabecalho">
+        <div>
+          <h3>Detalhes do atendimento</h3>
+          <span class="modal-etapa">Registro histórico #{{ atendimento.id }}</span>
+        </div>
+        <button class="modal-fechar" type="button"
+                onclick="fecharModal('modal-detalhes-{{ atendimento.id }}')">×</button>
+      </div>
+      <div class="modal-corpo">
+        <ul class="resumo resumo-historico">
+          <li><span>Data</span><strong>{{ atendimento.data_formatada }}</strong></li>
+          <li><span>Animal</span><strong>{{ atendimento.animal.nome }}</strong></li>
+          <li><span>Tutor</span><strong>{{ atendimento.animal.tutor }}</strong></li>
+          <li>
+            <span>Espécie</span>
+            <strong>
+              {% if atendimento.animal.especie %}
+                {{ atendimento.animal.especie.nome }}
+              {% else %}
+                Sem espécie associada
+              {% endif %}
+            </strong>
+          </li>
+          <li><span>Procedimentos</span><strong>{{ atendimento.qtd_procedimentos }}</strong></li>
+          <li class="destaque"><span>Valor pago</span><strong>R$ {{ '%.2f' | format(atendimento.valor) }}</strong></li>
+        </ul>
+        {% if atendimento.animal.especie %}
+        <p class="detalhe-polimorfico">
+          {{ atendimento.animal.especie.imprimir_detalhes(atendimento) }}
+        </p>
+        {% endif %}
+      </div>
+      <div class="modal-rodape">
+        <button class="botao primario" type="button"
+                onclick="fecharModal('modal-detalhes-{{ atendimento.id }}')">Fechar</button>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+{% endif %}
+
+{% include '_modal_atendimento.html' %}
+
+{% endblock %}

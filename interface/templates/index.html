@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block titulo %}Dashboard{% endblock %}
+{% block pagina_topo %}Visão geral{% endblock %}
+{% block pagina %}Dashboard{% endblock %}
+{% block acoes %}
+<a class="botao secundario" href="{{ url_for('listar_especies') }}">Ver espécies</a>
+<a class="botao" href="{{ url_for('listar_animais') }}">Ver animais</a>
+{% endblock %}
+{% block conteudo %}
+
+<div class="cartoes">
+  <a class="cartao" href="{{ url_for('listar_animais') }}">
+    <span class="cartao-topo">
+      <span class="cartao-label">BASE DE CLIENTES</span>
+      <span class="material-symbols-outlined cartao-icone">pets</span>
+    </span>
+    <span class="cartao-conteudo">
+      <span class="numero">{{ total_animais }}</span>
+      <span class="rotulo">Animais cadastrados</span>
+      <small>Registros ativos no sistema</small>
+    </span>
+    <span class="cartao-link">Acessar cadastro <span class="material-symbols-outlined">arrow_forward</span></span>
+  </a>
+  <a class="cartao verde" href="{{ url_for('listar_especies') }}">
+    <span class="cartao-topo">
+      <span class="cartao-label">CATÁLOGO</span>
+      <span class="material-symbols-outlined cartao-icone">category</span>
+    </span>
+    <span class="cartao-conteudo">
+      <span class="numero">{{ total_especies }}</span>
+      <span class="rotulo">Espécies cadastradas</span>
+      <small>Tipos e regras de precificação</small>
+    </span>
+    <span class="cartao-link">Ver catálogo <span class="material-symbols-outlined">arrow_forward</span></span>
+  </a>
+  <a class="cartao roxo" href="{{ url_for('historico_atendimentos') }}">
+    <span class="cartao-topo">
+      <span class="cartao-label">MOVIMENTAÇÕES</span>
+      <span class="material-symbols-outlined cartao-icone">medical_services</span>
+    </span>
+    <span class="cartao-conteudo">
+      <span class="numero">{{ total_atendimentos }}</span>
+      <span class="rotulo">Atendimentos</span>
+      <small>Serviços realizados na clínica</small>
+    </span>
+    <span class="cartao-link">Consultar atendimentos <span class="material-symbols-outlined">arrow_forward</span></span>
+  </a>
+</div>
+
+<div class="painel">
+  <h2>Sobre o sistema</h2>
+  <p class="subtitulo">
+    Sistema com herança, polimorfismo e associação de classes
+    (Espécie → Cão/Gato), persistência em MySQL pelo padrão DAO
+    e interface web com cadastros em modal.
+  </p>
+</div>
+
+{% endblock %}

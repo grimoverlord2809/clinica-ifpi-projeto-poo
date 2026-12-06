@@ -1,0 +1,15 @@
+# Arquivos gerados pelo Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ambientes virtuais e arquivos locais
+.venv/
+venv/
+env/
+.env
+
+# Arquivos temporários de ferramentas e editores
+.pytest_cache/
+.vscode/
+.idea/

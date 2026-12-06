@@ -1,0 +1,73 @@
+{# Modal compartilhado para iniciar um novo atendimento. #}
+{% set form_valores = valores|default({}) %}
+{% set animal_selecionado = namespace(nome='') %}
+{% for item in animais %}
+  {% if form_valores.get('animal_id', '') == item.id|string %}
+    {% set animal_selecionado.nome = item.nome %}
+  {% endif %}
+{% endfor %}
+
+<div class="modal" id="modal-atendimento"
+     {% if abrir_modal_atendimento|default(false) %}data-modal-aberto="modal-atendimento"{% endif %}>
+  <div class="modal-caixa">
+    <div class="modal-cabecalho">
+      <div>
+        <h3>Novo atendimento</h3>
+        <span class="modal-etapa">Etapa 1 de 2 · Dados do atendimento</span>
+      </div>
+      <button class="modal-fechar" type="button" onclick="fecharModal('modal-atendimento')">×</button>
+    </div>
+    <form method="post" action="{{ url_for('novo_atendimento') }}">
+      <div class="modal-corpo">
+        <div class="campo">
+          <label for="at-animal">Animal *</label>
+          <div class="campo-autocomplete">
+            <span class="material-symbols-outlined">search</span>
+            <input type="text" id="at-animal" name="animal_nome"
+                   value="{{ animal_selecionado.nome }}"
+                   placeholder="Digite o nome do animal"
+                   autocomplete="off" required
+                   aria-autocomplete="list" aria-controls="lista-animais-atendimento"
+                   data-autocomplete="true" data-autocomplete-hidden="at-animal-id"
+                   data-autocomplete-list="lista-animais-atendimento">
+            <input type="hidden" id="at-animal-id" name="animal_id"
+                   value="{{ form_valores.get('animal_id', '') }}">
+            <div class="autocomplete-list" id="lista-animais-atendimento"
+                 role="listbox" aria-label="Animais cadastrados">
+              {% for item in animais %}
+              {% set especie_nome = item.especie.nome if item.especie else 'sem espécie' %}
+              <button type="button" class="autocomplete-opcao"
+                      role="option" data-id="{{ item.id }}"
+                      data-label="{{ item.nome }}"
+                      data-search="{{ (item.nome ~ ' ' ~ item.tutor ~ ' ' ~ especie_nome)|lower }}">
+                <strong>{{ item.nome }}</strong>
+                <span>{{ item.tutor }} — {{ especie_nome }}</span>
+              </button>
+              {% endfor %}
+              <div class="autocomplete-vazio">Nenhum animal encontrado.</div>
+            </div>
+          </div>
+          <span class="dica">Escolha um animal cadastrado para carregar a espécie e o tutor.</span>
+        </div>
+        <div class="campo">
+          <label for="at-qtd">Quantidade de procedimentos *</label>
+          <input type="number" id="at-qtd" name="qtd_procedimentos"
+                 required min="1" step="1" placeholder="Ex.: 3"
+                 value="{{ form_valores.get('qtd_procedimentos', '1') }}">
+          <span class="dica">O valor será calculado conforme a espécie, o porte ou o manejo especial.</span>
+        </div>
+        <div class="etapas-atendimento">
+          <span class="etapa ativa"><b>1</b> Dados</span>
+          <span class="linha"></span>
+          <span class="etapa"><b>2</b> Confirmar</span>
+        </div>
+      </div>
+      <div class="modal-rodape">
+        <button class="botao claro" type="button" onclick="fecharModal('modal-atendimento')">Cancelar</button>
+        <button class="botao primario" type="submit">
+          Calcular e revisar <span class="material-symbols-outlined">arrow_forward</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

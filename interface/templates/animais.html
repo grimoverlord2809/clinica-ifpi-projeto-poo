@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block titulo %}Animais{% endblock %}
+{% block pagina_topo %}Cadastros · Animais{% endblock %}
+{% block pagina %}Animais cadastrados{% endblock %}
+{% block acoes %}
+<button class="botao" onclick="novoAnimal()">+ Novo animal</button>
+{% endblock %}
+{% block conteudo %}
+
+{% if animais %}
+<section class="tabela-painel">
+  <div class="tabela-painel-cabecalho">
+    <div><h2>Lista de animais</h2><p>Animais cadastrados e suas espécies associadas</p></div>
+    <div class="tabela-controle"><span>Exibir</span><select aria-label="Quantidade de registros por página"><option>30</option><option>50</option><option>100</option></select><span>registros por página</span></div>
+  </div>
+  <div class="tabela-scroll">
+      <table class="tabela tabela-historico tabela-cadastro">
+       <thead><tr><th>Código</th><th>Nome</th><th>Tutor</th><th>Idade</th><th>Espécie</th><th>Raça</th><th>Ações</th></tr></thead>
+      <tbody>
+        {% for animal in animais %}
+        <tr>
+          <td class="codigo-coluna">{{ '%06d' | format(animal.id) }}</td>
+          <td class="nome-coluna">{{ animal.nome }}</td>
+          <td>{{ animal.tutor }}</td>
+          <td>{{ animal.idade }} ano(s)</td>
+          <td>{% if animal.especie %}<span class="etiqueta {{ animal.especie.TIPO }}">{{ animal.especie.nome }}</span>{% else %}<span class="etiqueta sem-especie">Sem espécie</span>{% endif %}</td>
+          <td>{{ animal.raca.nome if animal.raca else 'Sem raça informada' }}</td>
+          <td class="acoes"><a class="acao-icone" title="Editar" href="{{ url_for('editar_animal', animal_id=animal.id) }}"><span class="material-symbols-outlined">edit</span></a><button class="acao-icone acao-perigo" title="Remover" type="button" data-nome="{{ animal.nome }}" data-url="{{ url_for('remover_animal', animal_id=animal.id) }}" onclick="pedirRemocao(this)"><span class="material-symbols-outlined">delete</span></button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<div class="vazio">
+  Nenhum animal cadastrado ainda.
+  <a href="{{ url_for('novo_animal') }}">Cadastrar o primeiro animal</a>.
+</div>
+{% endif %}
+
+{# ---------------- modal de cadastro/edição de animal ---------------- #}
+<div class="modal" id="modal-animal" {% if modal %}data-modal-aberto="modal-animal"{% endif %}>
+  <div class="modal-caixa">
+    <div class="modal-cabecalho">
+      <h3>{{ 'Editar animal' if modal == 'editar' else 'Cadastrar animal' }}</h3>
+      <button class="modal-fechar" onclick="fecharModal('modal-animal')">×</button>
+    </div>
+    <form method="post" action="{{ form_action }}">
+      <div class="modal-corpo">
+        <div class="campo">
+          <label for="an-nome">Nome do animal *</label>
+          <input type="text" id="an-nome" name="nome" required maxlength="80"
+                 placeholder="Ex.: Rex" value="{{ valores.get('nome', '') }}">
+        </div>
+        <div class="campo">
+          <label for="an-tutor">Tutor *</label>
+          <input type="text" id="an-tutor" name="tutor" required maxlength="80"
+                 placeholder="Nome do responsável" value="{{ valores.get('tutor', '') }}">
+        </div>
+        <div class="campo">
+          <label for="an-idade">Idade (anos) *</label>
+          <input type="number" id="an-idade" name="idade" required min="0" max="120"
+                 placeholder="Ex.: 5" value="{{ valores.get('idade', '') }}">
+        </div>
+        <div class="campo">
+          <label for="an-especie">Espécie cadastrada (associação 1:1)</label>
+          <select id="an-especie" name="especie_id">
+            <option value="">— sem espécie (atendimento será bloqueado) —</option>
+            {% for especie in especies %}
+            <option value="{{ especie.id }}"
+              {% if valores.get('especie_id') == especie.id|string %}selected{% endif %}>
+              {{ especie.nome }} —
+              {{ {'cao': 'Cão', 'gato': 'Gato', 'especie': 'Espécie genérica'}[especie.TIPO] }}
+              {% if especie.TIPO == 'cao' %}
+                — porte {{ especie.porte }}
+              {% elif especie.TIPO == 'gato' %}
+                — manejo especial:
+                {{ 'sim' if especie.manejo_especial else 'não' }}
+              {% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          {% if not especies %}
+          <span class="dica">Nenhuma espécie cadastrada —
+            <a href="{{ url_for('nova_especie') }}">cadastre uma espécie</a> primeiro.</span>
+          {% endif %}
+        </div>
+        <div class="campo">
+          <label for="an-raca">Raça (opcional)</label>
+          <input type="text" id="an-raca" name="raca" maxlength="80"
+                 placeholder="Ex.: Labrador, Poodle ou Sem raça definida"
+                 value="{{ valores.get('raca', '') }}">
+          <span class="dica">A raça será vinculada ao tipo escolhido. Para cães, o porte vem da espécie cadastrada.</span>
+        </div>
+      </div>
+      <div class="modal-rodape">
+        <button class="botao claro" type="button" onclick="fecharModal('modal-animal')">Cancelar</button>
+        <button class="botao primario" type="submit">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function novoAnimal() {
+  // limpa o formulário para um cadastro novo
+  document.getElementById('modal-animal').querySelector('form').reset();
+  document.getElementById('modal-animal').querySelector('form').action =
+    "{{ url_for('novo_animal') }}";
+  document.querySelector('#modal-animal h3').textContent = 'Cadastrar animal';
+  abrirModal('modal-animal');
+}
+</script>
+{% endblock %}
