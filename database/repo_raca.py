@@ -26,16 +26,33 @@ class RepositorioRaca:
             raise ConnectionError(ConexaoBD.tratar_erro_banco(erro)) from erro
 
     def obter_ou_criar(self, nome, tipo, porte=None):
+        """Busca ou cria uma raça sem permitir portes conflitantes.
+
+        Uma raça de cão deve possuir um único porte. Por isso, a consulta
+        considera nome e tipo antes de comparar o porte: cadastrar "Labrador"
+        como grande e depois como pequeno gera erro, em vez de criar duas
+        raças com o mesmo nome.
+        """
         raca = Raca(nome, tipo, porte)
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
                     "SELECT id, nome, tipo, porte FROM raca "
-                    "WHERE nome=%s AND tipo=%s AND (porte=%s OR (porte IS NULL AND %s IS NULL))",
-                    (raca.nome, raca.tipo, raca.porte, raca.porte),
+                    "WHERE nome=%s AND tipo=%s ORDER BY id",
+                    (raca.nome, raca.tipo),
                 )
-                row = cur.fetchone()
-                if row:
+                rows = cur.fetchall()
+                if rows:
+                    row = rows[0]
+                    if row["porte"] != raca.porte:
+                        porte_existente = row["porte"] or "sem porte"
+                        porte_novo = raca.porte or "sem porte"
+                        raise ValueError(
+                            f"A raça '{raca.nome}' já está cadastrada para "
+                            f"o tipo '{raca.tipo}' com porte "
+                            f"'{porte_existente}'. Não é possível usar "
+                            f"o porte '{porte_novo}' para a mesma raça."
+                        )
                     return Raca(row["nome"], row["tipo"], row["porte"], row["id"])
                 cur.execute(
                     "INSERT INTO raca (nome, tipo, porte) VALUES (%s,%s,%s)",

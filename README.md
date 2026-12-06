@@ -199,6 +199,7 @@ O arquivo `database/conexao.py` abre a conexão, executa as migrações e seleci
 - listagem, cadastro, edição e remoção;
 - validação de nome, tutor e idade;
 - associação opcional a uma espécie e uma raça;
+- uma raça de cão mantém um único porte; tentar cadastrá-la novamente com outro porte gera erro;
 - bloqueio da remoção quando há atendimentos relacionados.
 
 ### 7.2 Espécies
@@ -493,7 +494,11 @@ As relações são protegidas por `ON DELETE RESTRICT`:
 
 Quando o MySQL informa violação de integridade, o sistema faz rollback e converte o erro em mensagem compreensível.
 
-### 12.3 Migrações
+### 12.3 Regra de consistência das raças
+
+O cadastro de raça é reutilizado por nome e tipo. Para cães, o porte faz parte da identidade da raça: se `Labrador` já estiver cadastrado como `grande`, tentar cadastrá-lo como `pequeno` é rejeitado com uma mensagem clara. Isso evita que a mesma raça tenha dois portes diferentes no sistema.
+
+### 12.4 Migrações
 
 `database/migrations.py` cria o banco e controla as versões na tabela `schemaMigration`. A função `aplicar_migrations()` é idempotente: pode ser executada várias vezes sem recriar as tabelas nem inserir dados de negócio.
 
