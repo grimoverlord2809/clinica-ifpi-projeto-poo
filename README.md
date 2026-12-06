@@ -138,7 +138,7 @@ PyMySQL>=1.1
 python main.py
 ```
 
-Na primeira execução, o sistema cria automaticamente o banco `clinica_veterinaria`, a tabela de migrações e as tabelas `raca`, `especie`, `animal` e `atendimento`.
+Na primeira execução, se o MySQL estiver disponível, o sistema cria automaticamente o banco `clinica_veterinaria`, a tabela de migrações e as tabelas `raca`, `especie`, `animal` e `atendimento`.
 
 Abra no navegador:
 
@@ -153,6 +153,8 @@ python main.py --port 5001
 ```
 
 Nesse caso, acesse `http://127.0.0.1:5001`. Para encerrar, pressione `Ctrl+C`.
+
+> **Banco indisponível:** o servidor Flask ainda inicia para que a interface possa ser acessada, mas operações de cadastro, consulta e atendimento exibem uma mensagem de erro até que o MySQL seja iniciado. A aplicação tenta reconectar automaticamente nas requisições seguintes.
 
 ## 6. Configuração do banco de dados
 

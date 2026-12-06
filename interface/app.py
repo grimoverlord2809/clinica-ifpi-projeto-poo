@@ -467,7 +467,22 @@ def erro_interno(erro):
 
 
 def criar_app():
-    """Ponto de entrada usado pelo main.py."""
-    # garante banco e tabelas antes de servir (4.1/4.2)
-    ConexaoBD.get_conexao()
+    """Prepara a aplicação Flask para ser executada pelo ``main.py``.
+
+    A conexão com o banco é tentada antecipadamente para criar o schema, mas
+    uma falha temporária do MySQL não impede o servidor web de iniciar. As
+    rotas continuam tratando ``ConnectionError`` e exibem uma mensagem clara;
+    quando o banco voltar, a próxima requisição poderá reconectar
+    automaticamente por meio de ``ConexaoBD.get_conexao()``.
+    """
+    # O Flask pode servir a interface mesmo durante uma indisponibilidade
+    # temporaria do banco; as operacoes de dados tratam o erro nas rotas.
+    try:
+        # garante banco e tabelas quando o MySQL estiver disponivel (4.1/4.2)
+        ConexaoBD.get_conexao()
+        app.logger.info("Banco de dados conectado e schema verificado.")
+    except ConnectionError as erro:
+        app.logger.warning(
+            "Banco indisponivel na inicializacao; o servidor continuara "
+            "ativo e tentara reconectar nas requisicoes: %s", erro)
     return app

@@ -5,6 +5,7 @@ execucao (requisitos 4.1 e 4.2 do trabalho).
 """
 
 import os
+import socket
 
 import pymysql
 from pymysql.cursors import DictCursor
@@ -51,6 +52,18 @@ class ConexaoBD:
                 cls.invalidar()  # descarta a conexao morta
         if conn._conn is None or not conn._aberta:
             try:
+                # Faz uma sondagem curta antes do PyMySQL. Em algumas
+                # configuracoes do Windows, a tentativa de conexao pode
+                # ignorar o timeout e deixar a aplicacao bloqueada.
+                try:
+                    with socket.create_connection(
+                            (DB_HOST, DB_PORT), timeout=1):
+                        pass
+                except OSError as erro:
+                    raise ConnectionError(
+                        f"Servidor MySQL indisponivel em "
+                        f"{DB_HOST}:{DB_PORT}: {erro}") from erro
+
                 # Abre sem banco definido: a migração cria/seleciona o schema.
                 # autocommit=True: cada SELECT enxerga os dados atuais
                 # (sem snapshots antigos presos em transacao aberta)
@@ -58,6 +71,11 @@ class ConexaoBD:
                     host=DB_HOST, port=DB_PORT, user=DB_USER,
                     password=DB_PASS, autocommit=True,
                     charset="utf8mb4", cursorclass=DictCursor,
+                    # evita que o servidor Flask fique preso esperando o
+                    # MySQL quando o XAMPP estiver desligado ou indisponivel
+                    connect_timeout=3,
+                    read_timeout=3,
+                    write_timeout=3,
                 )
                 aplicar_migrations(conn._conn, DB_NAME)
                 conn._aberta = True
