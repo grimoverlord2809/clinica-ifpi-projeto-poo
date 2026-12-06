@@ -202,6 +202,21 @@ O arquivo `database/conexao.py` abre a conexão, executa as migrações e seleci
 - uma raça de cão mantém um único porte; tentar cadastrá-la novamente com outro porte gera erro;
 - bloqueio da remoção quando há atendimentos relacionados.
 
+#### Consistência do cadastro de raças
+
+O repositório identifica uma raça por `nome + tipo`. Para cães, o porte já
+registrado deve ser mantido:
+
+```text
+Labrador + cão + grande  → reutiliza a raça existente
+Labrador + cão + pequeno → rejeita o conflito
+```
+
+Assim, a mesma raça não fica cadastrada com dois portes diferentes. Para gatos
+e espécies genéricas, o porte não se aplica. Essa validação é feita em
+`RepositorioRaca.obter_ou_criar()` antes do `INSERT` e o `ValueError` é exibido
+pela interface como mensagem de erro.
+
 ### 7.2 Espécies
 
 É possível cadastrar espécie genérica, `Cao` com porte pequeno/médio/grande ou `Gato` com ou sem manejo especial. As espécies permitem listagem, cadastro, edição de valores e atributos próprios e remoção quando não estão associadas a animais.
