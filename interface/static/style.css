@@ -532,6 +532,8 @@ body {
   margin-bottom: 16px;
 }
 .filtros-historico .campo { min-width: 180px; }
+.filtros-animais .campo { min-width: min(440px, 100%); }
+.filtros-animais .campo-busca input { min-width: 280px; }
 
 .tabela-painel {
   background: #fff;
@@ -703,6 +705,7 @@ body {
 .resumo .destaque > span, .resumo .destaque > strong { color: var(--ok); }
 .resumo-composicao li > strong { font-size: .88rem; }
 .resumo-composicao li.destaque { margin-top: 5px; }
+.resumo-animal li > strong { font-size: .88rem; }
 .resumo-cabecalho {
   display: flex; align-items: center; gap: 8px;
   margin-bottom: 8px; color: var(--azul); font-size: .82rem; font-weight: 600;

@@ -7,10 +7,26 @@
 {% endblock %}
 {% block conteudo %}
 
+<form class="filtros filtros-animais" method="get">
+  <div class="campo">
+    <label for="f-busca-animal">Pesquisar animal</label>
+    <div class="campo-autocomplete campo-busca">
+      <span class="material-symbols-outlined">search</span>
+      <input type="search" id="f-busca-animal" name="busca"
+             value="{{ busca }}"
+             placeholder="Nome, tutor, espécie ou raça">
+    </div>
+  </div>
+  <div class="acoes-form">
+    <button class="botao primario" type="submit">Pesquisar</button>
+    <a class="botao claro" href="{{ url_for('listar_animais') }}">Limpar</a>
+  </div>
+</form>
+
 {% if animais %}
 <section class="tabela-painel">
   <div class="tabela-painel-cabecalho">
-    <div><h2>Lista de animais</h2><p>Animais cadastrados e suas espécies associadas</p></div>
+    <div><h2>Lista de animais</h2><p>Animais cadastrados e suas espécies associadas{% if busca %} — resultados para “{{ busca }}”{% endif %}</p></div>
     <div class="tabela-controle"><span>Exibir</span><select aria-label="Quantidade de registros por página"><option>30</option><option>50</option><option>100</option></select><span>registros por página</span></div>
   </div>
   <div class="tabela-scroll">
@@ -25,7 +41,15 @@
           <td>{{ animal.idade }} ano(s)</td>
           <td>{% if animal.especie %}<span class="etiqueta {{ animal.especie.TIPO }}">{{ animal.especie.nome }}</span>{% else %}<span class="etiqueta sem-especie">Sem espécie</span>{% endif %}</td>
           <td>{{ animal.raca.nome if animal.raca else 'Sem raça informada' }}</td>
-          <td class="acoes"><a class="acao-icone" title="Editar" href="{{ url_for('editar_animal', animal_id=animal.id) }}"><span class="material-symbols-outlined">edit</span></a><button class="acao-icone acao-perigo" title="Remover" type="button" data-nome="{{ animal.nome }}" data-url="{{ url_for('remover_animal', animal_id=animal.id) }}" onclick="pedirRemocao(this)"><span class="material-symbols-outlined">delete</span></button></td>
+           <td class="acoes">
+             <button class="acao-icone" title="Ver detalhes" type="button"
+                     aria-label="Ver detalhes de {{ animal.nome }}"
+                     onclick="abrirModal('modal-detalhes-animal-{{ animal.id }}')">
+               <span class="material-symbols-outlined">visibility</span>
+             </button>
+             <a class="acao-icone" title="Editar" href="{{ url_for('editar_animal', animal_id=animal.id) }}"><span class="material-symbols-outlined">edit</span></a>
+             <button class="acao-icone acao-perigo" title="Remover" type="button" data-nome="{{ animal.nome }}" data-url="{{ url_for('remover_animal', animal_id=animal.id) }}" onclick="pedirRemocao(this)"><span class="material-symbols-outlined">delete</span></button>
+           </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -34,9 +58,52 @@
 </section>
 {% else %}
 <div class="vazio">
+  {% if busca %}
+  Nenhum animal encontrado para “{{ busca }}”.
+  <a href="{{ url_for('listar_animais') }}">Limpar pesquisa</a>.
+  {% else %}
   Nenhum animal cadastrado ainda.
   <a href="{{ url_for('novo_animal') }}">Cadastrar o primeiro animal</a>.
+  {% endif %}
 </div>
+{% endif %}
+
+{# ---------------- modal de visualizacao dos dados do animal ---------------- #}
+{% if animais %}
+  {% for animal in animais %}
+  <div class="modal" id="modal-detalhes-animal-{{ animal.id }}">
+    <div class="modal-caixa">
+      <div class="modal-cabecalho">
+        <div>
+          <h3>Detalhes do animal</h3>
+          <span class="modal-etapa">Cadastro #{{ '%06d' | format(animal.id) }}</span>
+        </div>
+        <button class="modal-fechar" type="button"
+                onclick="fecharModal('modal-detalhes-animal-{{ animal.id }}')">×</button>
+      </div>
+      <div class="modal-corpo">
+        <ul class="resumo resumo-animal">
+          <li><span>Nome</span><strong>{{ animal.nome }}</strong></li>
+          <li><span>Tutor</span><strong>{{ animal.tutor }}</strong></li>
+          <li><span>Idade</span><strong>{{ animal.idade }} ano(s)</strong></li>
+          <li>
+            <span>Espécie</span>
+            <strong>{{ animal.especie.nome if animal.especie else 'Sem espécie associada' }}</strong>
+          </li>
+          <li><span>Raça</span><strong>{{ animal.raca.nome if animal.raca else 'Sem raça informada' }}</strong></li>
+        </ul>
+        {% if animal.especie %}
+        <p class="detalhe-polimorfico">{{ animal.especie.detalhes() }}</p>
+        {% endif %}
+      </div>
+      <div class="modal-rodape">
+        <a class="botao claro" href="{{ url_for('editar_animal', animal_id=animal.id) }}">Editar</a>
+        <button class="botao primario" type="button"
+                onclick="fecharModal('modal-detalhes-animal-{{ animal.id }}')">Fechar</button>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
 {% endif %}
 
 {# ---------------- modal de cadastro/edição de animal ---------------- #}

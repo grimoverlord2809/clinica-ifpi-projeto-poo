@@ -103,24 +103,37 @@ def index():
                            total_atendimentos=total_atendimentos)
 
 
-def _listar_animais_page(modal=None, form_action=None, valores=None):
-    """Monta o contexto da pagina de animais (lista + modal)."""
+def _listar_animais_page(modal=None, form_action=None, valores=None,
+                         busca=""):
+    """Monta a pagina de animais, aplicando a busca informada.
+
+    A busca e feita sobre nome do animal, tutor, especie e raca. O filtro e
+    executado depois da leitura pelo DAO para manter o repositorio simples e
+    preservar a mesma experiencia de pesquisa da tela de atendimentos.
+    """
     try:
         animais = clinica.listar_animais()
         especies = repo_especie.listar()
+        termo = str(busca or "").strip().lower()
+        if termo:
+            animais = [animal for animal in animais if termo in (
+                f"{animal.nome} {animal.tutor} "
+                f"{animal.especie.nome if animal.especie else ''} "
+                f"{animal.raca.nome if animal.raca else ''}"
+            ).lower()]
     except (ValueError, ConnectionError) as erro:
         tratar_erro(erro)
         animais, especies = [], []
     return render_template("animais.html", animais=animais,
                            especies=especies, modal=modal,
                            form_action=form_action or url_for("novo_animal"),
-                           valores=valores or {})
+                           valores=valores or {}, busca=busca or "")
 
 
 # ------------------------------------------------------- 5.1 animais
 @app.route("/animais")
 def listar_animais():
-    return _listar_animais_page()
+    return _listar_animais_page(busca=request.args.get("busca", ""))
 
 
 def _especie_do_form(form):
