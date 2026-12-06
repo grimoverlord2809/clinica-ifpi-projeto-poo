@@ -86,16 +86,15 @@
     <table class="tabela tabela-historico">
       <thead>
         <tr>
-          <th>Data</th><th>Animal</th><th>Tutor</th><th>Espécie</th>
-          <th>Proced.</th><th>Valor pago</th><th>Ações</th>
+           <th>Animal</th><th>Tutor</th><th>Espécie</th>
+           <th>Proced.</th><th>Valor pago</th><th>Data</th><th>Ações</th>
         </tr>
       </thead>
       <tbody>
         {% for atendimento in atendimentos %}
         <tr>
-          <td class="data-coluna">{{ atendimento.data_formatada }}</td>
-          <td class="nome-coluna">{{ atendimento.animal.nome }}</td>
-          <td>{{ atendimento.animal.tutor }}</td>
+           <td class="nome-coluna">{{ atendimento.animal.nome }}</td>
+           <td>{{ atendimento.animal.tutor }}</td>
           <td>
             {% if atendimento.animal.especie %}
             <span class="etiqueta {{ atendimento.animal.especie.TIPO }}">
@@ -104,10 +103,11 @@
             {% else %}
             <span class="etiqueta sem-especie">Sem espécie</span>
             {% endif %}
-          </td>
-          <td>{{ atendimento.qtd_procedimentos }}</td>
-          <td><span class="valor-badge">R$ {{ '%.2f' | format(atendimento.valor) }}</span></td>
-          <td>
+           </td>
+           <td>{{ atendimento.qtd_procedimentos }}</td>
+           <td><span class="valor-badge">R$ {{ '%.2f' | format(atendimento.valor) }}</span></td>
+           <td class="data-coluna">{{ atendimento.data_formatada }}</td>
+           <td>
             <button class="acao-icone" type="button" title="Ver detalhes"
                     aria-label="Ver detalhes do atendimento"
                     onclick="abrirModal('modal-detalhes-{{ atendimento.id }}')">
