@@ -138,7 +138,7 @@ PyMySQL>=1.1
 python main.py
 ```
 
-Na primeira execução, se o MySQL estiver disponível, o sistema cria automaticamente o banco `clinica_veterinaria`, a tabela de migrações e as tabelas `raca`, `especie`, `animal` e `atendimento`.
+Na primeira execução, se o MySQL estiver disponível, o sistema cria automaticamente o banco `clinica_veterinaria`, a tabela de migrações e as tabelas `tb_raca`, `tb_especie`, `tb_animal` e `tb_atendimento`.
 
 Abra no navegador:
 
@@ -494,10 +494,10 @@ Essas alterações são visuais e de navegação. As mesmas rotas continuam usan
 
 | Tabela | Finalidade | Principais campos |
 |---|---|---|
-| `raca` | Raças informadas no cadastro | `id`, `nome`, `tipo`, `porte` |
-| `especie` | Espécies e preços | `id`, `nome`, `valorConsulta`, `valorProcedimento`, `tipo`, `porte`, `manejoEspecial` |
-| `animal` | Animais e associações | `id`, `nome`, `tutor`, `idade`, `especieId`, `racaId` |
-| `atendimento` | Histórico imutável | `id`, `animalId`, `dataAtendimento`, `qtdProcedimentos`, `valor` |
+| `tb_raca` | Raças informadas no cadastro | `idRaca`, `nome`, `tipo`, `porte` |
+| `tb_especie` | Espécies e preços | `idEspecie`, `nome`, `valorConsulta`, `valorProcedimento`, `tipo`, `porte`, `manejoEspecial` |
+| `tb_animal` | Animais e associações | `idAnimal`, `nome`, `tutor`, `idade`, `idEspecie`, `idRaca` |
+| `tb_atendimento` | Histórico imutável | `idAtendimento`, `idAnimal`, `dataAtendimento`, `qtdProcedimentos`, `valor` |
 
 ### 12.2 Chaves estrangeiras
 
@@ -515,7 +515,7 @@ O cadastro de raça é reutilizado por nome e tipo. Para cães, o porte faz part
 
 ### 12.4 Migrações
 
-`database/migrations.py` cria o banco e controla as versões na tabela `schemaMigration`. A função `aplicar_migrations()` é idempotente: pode ser executada várias vezes sem recriar as tabelas nem inserir dados de negócio.
+`database/migrations.py` cria o banco e controla as versões na tabela `tb_schemaMigration`. A função `aplicar_migrations()` é idempotente: pode ser executada várias vezes sem recriar as tabelas nem inserir dados de negócio. Instalações antigas são convertidas para os nomes `tb_*` e para as chaves `idRaca`, `idEspecie`, `idAnimal` e `idAtendimento` sem apagar os registros.
 
 ## 13. Estrutura das classes e requisitos implementados
 

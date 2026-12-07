@@ -12,7 +12,7 @@ class RepositorioEspecie:
     Operacoes: inserir, buscar, listar, atualizar e excluir (CRUD 4.4).
     """
 
-    COLUNAS = ("id, nome, valorConsulta, valorProcedimento, "
+    COLUNAS = ("idEspecie, nome, valorConsulta, valorProcedimento, "
                "tipo, porte, manejoEspecial")
 
     def __init__(self, conexao=None):
@@ -28,7 +28,7 @@ class RepositorioEspecie:
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    "INSERT INTO especie "
+                    "INSERT INTO tb_especie "
                     "(nome, valorConsulta, valorProcedimento, tipo, "
                     " porte, manejoEspecial) VALUES (%s,%s,%s,%s,%s,%s)",
                     (especie.nome, especie.valor_consulta,
@@ -50,7 +50,7 @@ class RepositorioEspecie:
     # -------------------------------------------------------------- READ
     def _row_para_objeto(self, row):
         # row vem como dicionario (DictCursor)
-        valores = (row["id"], row["nome"], row["valorConsulta"],
+        valores = (row["idEspecie"], row["nome"], row["valorConsulta"],
                    row["valorProcedimento"], row["tipo"],
                    row["porte"], row["manejoEspecial"])
         return Especie.from_row(valores, tipo=row["tipo"])
@@ -60,7 +60,8 @@ class RepositorioEspecie:
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    f"SELECT {self.COLUNAS} FROM especie WHERE id = %s",
+                    f"SELECT {self.COLUNAS} FROM tb_especie "
+                    "WHERE idEspecie = %s",
                     (especie_id,))
                 row = cur.fetchone()
             return self._row_para_objeto(row) if row else None
@@ -73,7 +74,7 @@ class RepositorioEspecie:
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    f"SELECT {self.COLUNAS} FROM especie ORDER BY nome")
+                    f"SELECT {self.COLUNAS} FROM tb_especie ORDER BY nome")
                 rows = cur.fetchall()
             return [self._row_para_objeto(r) for r in rows]
         except pymysql.MySQLError as erro:
@@ -88,9 +89,9 @@ class RepositorioEspecie:
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    "UPDATE especie SET nome=%s, valorConsulta=%s, "
+                    "UPDATE tb_especie SET nome=%s, valorConsulta=%s, "
                     "valorProcedimento=%s, tipo=%s, porte=%s, "
-                    "manejoEspecial=%s WHERE id=%s",
+                    "manejoEspecial=%s WHERE idEspecie=%s",
                     (especie.nome, especie.valor_consulta,
                      especie.valor_procedimento, especie.TIPO,
                      getattr(especie, "porte", None),
@@ -121,7 +122,7 @@ class RepositorioEspecie:
         """
         try:
             with self.conn.cursor() as cur:
-                cur.execute("DELETE FROM especie WHERE id = %s",
+                cur.execute("DELETE FROM tb_especie WHERE idEspecie = %s",
                             (especie_id,))
                 removidos = cur.rowcount
             self.conn.commit()

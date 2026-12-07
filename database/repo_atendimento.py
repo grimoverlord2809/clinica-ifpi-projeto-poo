@@ -18,7 +18,7 @@ class RepositorioAtendimento:
     usando o RepositorioAnimal.
     """
 
-    COLUNAS = "id, animalId, dataAtendimento, qtdProcedimentos, valor"
+    COLUNAS = "idAtendimento, idAnimal, dataAtendimento, qtdProcedimentos, valor"
 
     def __init__(self, conexao=None, repo_animal=None):
         self._conn = conexao
@@ -37,8 +37,8 @@ class RepositorioAtendimento:
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    "INSERT INTO atendimento "
-                    "(animalId, dataAtendimento, qtdProcedimentos, valor) "
+                    "INSERT INTO tb_atendimento "
+                    "(idAnimal, dataAtendimento, qtdProcedimentos, valor) "
                     "VALUES (%s,%s,%s,%s)",
                     (atendimento.animal.id, atendimento.data_iso,
                      atendimento.qtd_procedimentos, atendimento.valor),
@@ -53,18 +53,19 @@ class RepositorioAtendimento:
 
     # -------------------------------------------------------------- READ
     def _row_para_objeto(self, row):
-        animal = self._repo_animal.buscar(row["animalId"])
+        animal = self._repo_animal.buscar(row["idAnimal"])
         return Atendimento(animal=animal,
                            qtd_procedimentos=row["qtdProcedimentos"],
                            valor=row["valor"],
-                           data=row["dataAtendimento"], id=row["id"])
+                           data=row["dataAtendimento"], id=row["idAtendimento"])
 
     def buscar(self, atendimento_id):
         """Busca um atendimento pelo id; devolve None se nao existir."""
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    f"SELECT {self.COLUNAS} FROM atendimento WHERE id = %s",
+                    f"SELECT {self.COLUNAS} FROM tb_atendimento "
+                    "WHERE idAtendimento = %s",
                     (atendimento_id,))
                 row = cur.fetchone()
             return self._row_para_objeto(row) if row else None
@@ -79,10 +80,11 @@ class RepositorioAtendimento:
         Filtros: por animal, por tutor e por data — todos opcionais.
         """
         sql = (f"SELECT a.{', a.'.join(self.COLUNAS.split(', '))} "
-               "FROM atendimento a JOIN animal an ON an.id = a.animalId")
+               "FROM tb_atendimento a JOIN tb_animal an "
+               "ON an.idAnimal = a.idAnimal")
         clausulas, params = [], []
         if animal_id:
-            clausulas.append("a.animalId = %s")
+            clausulas.append("a.idAnimal = %s")
             params.append(animal_id)
         if tutor:
             clausulas.append("an.tutor LIKE %s")
@@ -95,7 +97,7 @@ class RepositorioAtendimento:
             params.append(data_fim)
         if clausulas:
             sql += " WHERE " + " AND ".join(clausulas)
-        sql += " ORDER BY a.dataAtendimento DESC, a.id DESC"
+        sql += " ORDER BY a.dataAtendimento DESC, a.idAtendimento DESC"
         try:
             with self.conn.cursor() as cur:
                 cur.execute(sql, tuple(params))

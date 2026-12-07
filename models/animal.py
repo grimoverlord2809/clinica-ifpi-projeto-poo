@@ -82,7 +82,7 @@ class Animal:
 
     @property
     def especie_id(self):
-        """FK especieId usada pela camada de persistencia."""
+        """FK idEspecie usada pela camada de persistencia."""
         return self._especie.id if self._especie is not None else None
 
     @property
@@ -96,7 +96,7 @@ class Animal:
 
     @property
     def raca_id(self):
-        """FK racaId usada pela camada de persistência."""
+        """FK idRaca usada pela camada de persistência."""
         return self._raca.id if self._raca is not None else None
 
     # ----------------------------------------------------- atendimento

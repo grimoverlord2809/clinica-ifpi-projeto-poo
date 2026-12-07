@@ -16,7 +16,7 @@ class RepositorioAnimal:
     RepositorioEspecie.
     """
 
-    COLUNAS = "id, nome, tutor, idade, especieId, racaId"
+    COLUNAS = "idAnimal, nome, tutor, idade, idEspecie, idRaca"
 
     def __init__(self, conexao=None, repo_especie=None, repo_raca=None):
         self._conn = conexao
@@ -33,7 +33,8 @@ class RepositorioAnimal:
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    "INSERT INTO animal (nome, tutor, idade, especieId, racaId) "
+                    "INSERT INTO tb_animal "
+                    "(nome, tutor, idade, idEspecie, idRaca) "
                     "VALUES (%s,%s,%s,%s,%s)",
                     (animal.nome, animal.tutor, animal.idade,
                      animal.especie_id, animal.raca_id),
@@ -50,21 +51,22 @@ class RepositorioAnimal:
     def _row_para_objeto(self, row, cur=None):
         """Reconstroi o Animal e sua especie (associacao 1:1)."""
         especie = None
-        if row["especieId"] is not None:
-            especie = self._repo_especie.buscar(row["especieId"])
+        if row["idEspecie"] is not None:
+            especie = self._repo_especie.buscar(row["idEspecie"])
         raca = None
-        if row["racaId"] is not None:
-            raca = self._repo_raca.buscar(row["racaId"])
+        if row["idRaca"] is not None:
+            raca = self._repo_raca.buscar(row["idRaca"])
         return Animal(nome=row["nome"], tutor=row["tutor"],
                       idade=row["idade"], especie=especie, raca=raca,
-                      id=row["id"])
+                      id=row["idAnimal"])
 
     def buscar(self, animal_id):
         """Busca um animal pelo id; devolve None se nao existir."""
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    f"SELECT {self.COLUNAS} FROM animal WHERE id = %s",
+                    f"SELECT {self.COLUNAS} FROM tb_animal "
+                    "WHERE idAnimal = %s",
                     (animal_id,))
                 row = cur.fetchone()
             if row is None:
@@ -79,7 +81,7 @@ class RepositorioAnimal:
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    f"SELECT {self.COLUNAS} FROM animal ORDER BY nome")
+                    f"SELECT {self.COLUNAS} FROM tb_animal ORDER BY nome")
                 rows = cur.fetchall()
             return [self._row_para_objeto(r) for r in rows]
         except pymysql.MySQLError as erro:
@@ -94,8 +96,8 @@ class RepositorioAnimal:
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    "UPDATE animal SET nome=%s, tutor=%s, idade=%s, "
-                    "especieId=%s, racaId=%s WHERE id=%s",
+                    "UPDATE tb_animal SET nome=%s, tutor=%s, idade=%s, "
+                    "idEspecie=%s, idRaca=%s WHERE idAnimal=%s",
                     (animal.nome, animal.tutor, animal.idade,
                      animal.especie_id, animal.raca_id, animal.id),
                 )
@@ -120,7 +122,7 @@ class RepositorioAnimal:
         """
         try:
             with self.conn.cursor() as cur:
-                cur.execute("DELETE FROM animal WHERE id = %s",
+                cur.execute("DELETE FROM tb_animal WHERE idAnimal = %s",
                             (animal_id,))
                 removidos = cur.rowcount
             self.conn.commit()

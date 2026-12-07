@@ -17,11 +17,13 @@ class RepositorioRaca:
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    "SELECT id, nome, tipo, porte FROM raca WHERE id=%s",
+                    "SELECT idRaca, nome, tipo, porte FROM tb_raca "
+                    "WHERE idRaca=%s",
                     (raca_id,),
                 )
                 row = cur.fetchone()
-            return Raca(row["nome"], row["tipo"], row["porte"], row["id"]) if row else None
+            return Raca(row["nome"], row["tipo"], row["porte"],
+                        row["idRaca"]) if row else None
         except pymysql.MySQLError as erro:
             raise ConnectionError(ConexaoBD.tratar_erro_banco(erro)) from erro
 
@@ -37,7 +39,7 @@ class RepositorioRaca:
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
-                    "SELECT id, nome, tipo, porte FROM raca "
+                    "SELECT idRaca, nome, tipo, porte FROM tb_raca "
                     "WHERE nome=%s AND tipo=%s ORDER BY id",
                     (raca.nome, raca.tipo),
                 )
@@ -53,9 +55,11 @@ class RepositorioRaca:
                             f"'{porte_existente}'. Não é possível usar "
                             f"o porte '{porte_novo}' para a mesma raça."
                         )
-                    return Raca(row["nome"], row["tipo"], row["porte"], row["id"])
+                    return Raca(row["nome"], row["tipo"], row["porte"],
+                                row["idRaca"])
                 cur.execute(
-                    "INSERT INTO raca (nome, tipo, porte) VALUES (%s,%s,%s)",
+                    "INSERT INTO tb_raca (nome, tipo, porte) "
+                    "VALUES (%s,%s,%s)",
                     (raca.nome, raca.tipo, raca.porte),
                 )
                 raca.id = cur.lastrowid
