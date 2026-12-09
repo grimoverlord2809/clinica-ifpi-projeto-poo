@@ -1,12 +1,21 @@
 {% extends "base.html" %}
+{#
+  Arquivo: templates/especies.html — rotas GET /especies, /especies/nova e
+  /especies/<id>/editar.
+  Lista de espécies (tabela) e modal de cadastro/edição. Variáveis: especies,
+  modal ('novo', 'editar' ou None), form_action, valores, opcoes_tipo
+  (genérica/cão/gato) e opcoes_porte (pequeno/médio/grande).
+#}
 {% block titulo %}Espécies{% endblock %}
 {% block pagina_topo %}Cadastros · Espécies{% endblock %}
 {% block pagina %}Espécies cadastradas{% endblock %}
+{# Botão da faixa azul: abre o modal de cadastro (novaEspecie, no script final) #}
 {% block acoes %}
 <button class="botao" onclick="novaEspecie()">+ Nova espécie</button>
 {% endblock %}
 {% block conteudo %}
 
+{# Condicional: com espécies -> tabela; sem espécies -> aviso (bloco else abaixo) #}
 {% if especies %}
 <section class="tabela-painel">
   <div class="tabela-painel-cabecalho">
@@ -17,12 +26,16 @@
     <table class="tabela tabela-historico tabela-cadastro tabela-especies">
       <thead><tr><th>Código</th><th>Nome</th><th>Tipo</th><th>Detalhes / precificação</th><th>Ações</th></tr></thead>
       <tbody>
+        {# Loop: uma linha por espécie #}
         {% for especie in especies %}
         <tr>
           <td class="codigo-coluna">{{ '%06d' | format(especie.id) }}</td>
           <td class="nome-coluna">{{ especie.nome }}</td>
+          {# Tipo como etiqueta; o dicionário traduz o código interno para o nome exibido #}
           <td><span class="etiqueta {{ especie.TIPO }}">{{ {'cao': 'Cão', 'gato': 'Gato', 'especie': 'Genérica'}[especie.TIPO] }}</span></td>
+          {# detalhes() e calcular_valor(1) são métodos polimórficos: variam conforme Espécie/Cão/Gato #}
           <td><span class="descricao-tabela">{{ especie.detalhes() }}</span><br><span class="valor-tabela">1 procedimento: <strong>R$ {{ especie.calcular_valor(1) | round(2) }}</strong></span></td>
+          {# Ações: editar (link) e remover (abre confirmação do base.html) #}
           <td class="acoes"><a class="acao-icone" title="Editar" href="{{ url_for('editar_especie', especie_id=especie.id) }}"><span class="material-symbols-outlined">edit</span></a><button class="acao-icone acao-perigo" title="Remover" type="button" data-nome="{{ especie.nome }}" data-url="{{ url_for('remover_especie', especie_id=especie.id) }}" onclick="pedirRemocao(this)"><span class="material-symbols-outlined">delete</span></button></td>
         </tr>
         {% endfor %}
@@ -31,6 +44,7 @@
   </div>
 </section>
 {% else %}
+{# Nenhuma espécie cadastrada #}
 <div class="vazio">
   Nenhuma espécie cadastrada ainda.
   <a href="{{ url_for('nova_especie') }}">Cadastrar a primeira espécie</a>.
@@ -38,14 +52,17 @@
 {% endif %}
 
 {# ---------------- modal de cadastro/edição de espécie ---------------- #}
+{# Aberto automaticamente (data-modal-aberto) quando o Python informa "modal" #}
 <div class="modal" id="modal-especie" {% if modal %}data-modal-aberto="modal-especie"{% endif %}>
   <div class="modal-caixa">
     <div class="modal-cabecalho">
       <h3>{{ 'Editar espécie' if modal == 'editar' else 'Cadastrar espécie' }}</h3>
       <button class="modal-fechar" onclick="fecharModal('modal-especie')">×</button>
     </div>
+    {# POST para form_action (/especies/nova ou /especies/<id>/editar) #}
     <form method="post" action="{{ form_action }}">
       <div class="modal-corpo">
+        {# Tipo: na edição fica travado (select desabilitado + campo oculto); no cadastro é escolhido e mostrarCampos() ajusta o formulário #}
         <div class="campo">
           <label for="es-tipo">Tipo de cadastro *</label>
           {% if modal == 'editar' %}
@@ -66,6 +83,7 @@
           {% endif %}
         </div>
 
+        {# Nome e valores em reais (valores padrão: consulta 80,00 e procedimento 50,00) #}
         <div class="campo">
           <label for="es-nome">Nome da espécie *</label>
           <input type="text" id="es-nome" name="nome" required maxlength="80"
@@ -85,6 +103,7 @@
         </div>
 
         {# campos variam conforme o tipo escolhido (5.2) #}
+        {# Campo só para Cão: porte define o acréscimo percentual na consulta; loop sobre opcoes_porte #}
         <div class="campo campo-dinamico" id="campo-porte">
             <label for="es-porte">Porte do animal (Cão) *</label>
           <select id="es-porte" name="porte">
@@ -96,6 +115,7 @@
           </select>
         </div>
 
+        {# Campo só para Gato: caixa de seleção do manejo especial (taxa fixa) #}
         <div class="campo campo-dinamico checkbox" id="campo-manejo">
           <input type="checkbox" id="es-manejo" name="manejo_especial"
                  {% if valores.get('manejo_especial') %}checked{% endif %}>
@@ -111,6 +131,7 @@
 </div>
 
 <script>
+// Mostra o campo "porte" só para Cão e "manejo especial" só para Gato
 function mostrarCampos() {
   var sel = document.getElementById('es-tipo');
   var tipo = sel ? sel.value : 'especie';
@@ -119,6 +140,7 @@ function mostrarCampos() {
   document.getElementById('campo-manejo').style.display =
     (tipo === 'gato') ? 'flex' : 'none';
 }
+// Prepara o modal para uma NOVA espécie (limpa, aponta para /especies/nova e abre)
 function novaEspecie() {
   var form = document.querySelector('#modal-especie form');
   form.reset();
@@ -127,6 +149,6 @@ function novaEspecie() {
   mostrarCampos();
   abrirModal('modal-especie');
 }
+// Ajusta a visibilidade dos campos ao carregar a página
 mostrarCampos();
-</script>
 {% endblock %}

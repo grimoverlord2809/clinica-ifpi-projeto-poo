@@ -1,14 +1,24 @@
 {% extends "base.html" %}
+{#
+  Arquivo: templates/index.html — rota GET /
+  Página inicial (dashboard): 3 cartões com os totais (animais, espécies e
+  atendimentos) e um texto sobre o sistema. Variáveis recebidas do Python:
+  total_animais, total_especies, total_atendimentos.
+#}
+{# Título da aba, do topo e da faixa azul #}
 {% block titulo %}Dashboard{% endblock %}
 {% block pagina_topo %}Visão geral{% endblock %}
 {% block pagina %}Dashboard{% endblock %}
+{# Botões de atalho exibidos na faixa azul #}
 {% block acoes %}
 <a class="botao secundario" href="{{ url_for('listar_especies') }}">Ver espécies</a>
 <a class="botao" href="{{ url_for('listar_animais') }}">Ver animais</a>
 {% endblock %}
 {% block conteudo %}
 
+{# Cartões clicáveis com os totais; cada um leva à respectiva página #}
 <div class="cartoes">
+  {# Cartão 1: total de animais #}
   <a class="cartao" href="{{ url_for('listar_animais') }}">
     <span class="cartao-topo">
       <span class="cartao-label">BASE DE CLIENTES</span>
@@ -21,6 +31,7 @@
     </span>
     <span class="cartao-link">Acessar cadastro <span class="material-symbols-outlined">arrow_forward</span></span>
   </a>
+  {# Cartão 2 (verde): total de espécies #}
   <a class="cartao verde" href="{{ url_for('listar_especies') }}">
     <span class="cartao-topo">
       <span class="cartao-label">CATÁLOGO</span>
@@ -33,6 +44,7 @@
     </span>
     <span class="cartao-link">Ver catálogo <span class="material-symbols-outlined">arrow_forward</span></span>
   </a>
+  {# Cartão 3 (roxo): total de atendimentos #}
   <a class="cartao roxo" href="{{ url_for('historico_atendimentos') }}">
     <span class="cartao-topo">
       <span class="cartao-label">MOVIMENTAÇÕES</span>
@@ -47,6 +59,7 @@
   </a>
 </div>
 
+{# Painel informativo sobre o sistema #}
 <div class="painel">
   <h2>Sobre o sistema</h2>
   <p class="subtitulo">

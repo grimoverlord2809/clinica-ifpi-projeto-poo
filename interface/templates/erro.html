@@ -1,8 +1,15 @@
 {% extends "base.html" %}
+{#
+  Arquivo: templates/erro.html
+  Página de erro amigável (404 página não encontrada, 500 erro interno).
+  Recebe do Python: codigo (número do erro) e mensagem (texto explicativo).
+  Nunca mostra detalhes técnicos (traceback) ao usuário.
+#}
 {% block titulo %}Erro {{ codigo }}{% endblock %}
 {% block pagina_topo %}Erro{% endblock %}
 {% block pagina %}Erro {{ codigo }}{% endblock %}
 {% block conteudo %}
+{# Número do erro, mensagem e botão para voltar ao início #}
 <div class="pagina-erro">
   <h1>{{ codigo }}</h1>
   <p>{{ mensagem }}</p>

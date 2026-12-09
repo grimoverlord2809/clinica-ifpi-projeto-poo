@@ -1,15 +1,7 @@
-# Arquivos gerados pelo Python
+# PDFs de materiais, testes e documentação gerada não devem ser enviados.
+*.pdf
+*.PDF
+
+# Arquivos gerados pelo Python.
 __pycache__/
 *.py[cod]
-*$py.class
-
-# Ambientes virtuais e arquivos locais
-.venv/
-venv/
-env/
-.env
-
-# Arquivos temporários de ferramentas e editores
-.pytest_cache/
-.vscode/
-.idea/

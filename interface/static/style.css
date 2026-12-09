@@ -1,7 +1,18 @@
 /* ============================================================
+   Arquivo: static/style.css
+   Folha de estilos única do sistema (carregada em templates/base.html).
+   Organização (em ordem): variáveis de cor e tema -> menu lateral ->
+   topo e área principal -> alertas/notificações -> botões -> cartões do
+   dashboard -> tabelas -> formulários e autocomplete -> listagens ->
+   modais -> estados vazios/erro -> responsivo (telas pequenas).
+   Dica: as cores ficam nas variáveis do :root; mude-as ali para
+   alterar o visual do sistema inteiro.
+   ============================================================ */
+/* ============================================================
    Dashboard - Sistema de Gerenciamento de Clinica Veterinaria
    Layout: menu lateral fixo + faixa azul + cards + modais
    ============================================================ */
+/* Variáveis de cor do tema CLARO (padrão); usadas com var(--nome) */
 :root {
   /* Paleta extraida da logo: azul-marinho profundo + turquesa luminoso. */
   --azul: #00b8ad;
@@ -23,6 +34,7 @@
   --sombra: 0 2px 8px rgba(3, 26, 66, .10);
 }
 
+/* Tema ESCURO: sobrescreve as variáveis quando <html data-tema="escuro"> (definido pelo JS do base.html) */
 :root[data-tema="escuro"] {
   --fundo: #071a33;
   --texto: #e8f4ff;
@@ -37,8 +49,10 @@
   --sombra: 0 3px 12px rgba(0, 0, 0, .28);
 }
 
+/* Reset: largura e altura incluem borda e preenchimento (facilita o layout) */
 * { box-sizing: border-box; }
 
+/* Ícones Material Symbols: configura a fonte de ícones usada nos <span> */
 .material-symbols-outlined {
   font-family: 'Material Symbols Outlined';
   font-weight: normal;
@@ -56,6 +70,7 @@
   font-feature-settings: 'liga';
 }
 
+/* Corpo da página: fonte, cor de fundo e cor do texto padrão */
 body {
   margin: 0;
   font-family: "Segoe UI", Arial, sans-serif;
@@ -65,6 +80,7 @@ body {
 }
 
 /* ============================ TEMA ============================ */
+/* Botão que alterna claro/escuro (topo da página) */
 .tema-botao {
   width: 34px; height: 34px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
@@ -75,6 +91,7 @@ body {
 .tema-botao:hover { background: var(--azul-claro); color: var(--azul-escuro); }
 .tema-botao .material-symbols-outlined { font-size: 19px; }
 
+/* No tema escuro, ajusta fundos e cores de cada componente (superfícies, campos, tabelas, modais) */
 :root[data-tema="escuro"] .topo,
 :root[data-tema="escuro"] .cartao,
 :root[data-tema="escuro"] .painel,
@@ -110,6 +127,7 @@ body {
 :root[data-tema="escuro"] .botao.claro:hover { background: #153858; }
 
 /* ============================ MENU LATERAL ============================ */
+/* Menu lateral: recolhido (72px) por padrão, com degradê azul-marinho */
 .sidebar {
   position: fixed;
   top: 0; left: 0; bottom: 0;
@@ -127,7 +145,7 @@ body {
 .sidebar.hover-aberta,
 .sidebar.fixado,
 .sidebar.aberta { width: 230px; }
-
+/* Área do logotipo no alto do menu */
 .logo {
   display: flex; align-items: center; gap: 9px;
   padding: 20px 0 16px;
@@ -142,6 +160,7 @@ body {
   object-fit: cover; border-radius: 8px;
   display: block;
 }
+/* Rótulos de texto do menu: escondidos quando recolhido, visíveis quando aberto */
 .logo-label, .menu-label { opacity: 0; width: 0; overflow: hidden; transition: opacity .12s ease; }
 .sidebar.hover-aberta .logo-label,
 .sidebar.fixado .logo-label,
@@ -150,6 +169,7 @@ body {
 .sidebar.fixado .menu-label,
 .sidebar.aberta .menu-label { opacity: 1; width: auto; }
 
+/* Lista de links do menu, títulos de grupo e itens (".ativo" = página atual) */
 .menu { flex: 1; padding: 12px 0; }
 .menu-grupo {
   margin: 16px 18px 6px;
@@ -181,6 +201,7 @@ body {
   box-shadow: 0 3px 9px rgba(0, 0, 0, .18);
 }
 
+/* Link "Sair" no rodapé do menu */
 .menu-sair {
   display: flex; align-items: center; gap: 6px;
   margin: 12px 0 18px;
@@ -213,11 +234,13 @@ body {
 }
 
 /* ============================ PRINCIPAL ============================ */
+/* Conteúdo principal: deixa espaço à esquerda para o menu (acompanha a largura dele) */
 .principal { margin-left: 72px; min-height: 100vh; transition: margin-left .22s ease; }
 .sidebar.hover-aberta ~ .principal,
 .sidebar.fixado ~ .principal,
 .sidebar.aberta ~ .principal { margin-left: 230px; }
 
+/* Barra superior: botão do menu, título, usuário (sino, nome, avatar) */
 .topo {
   background: #fff;
   border-bottom: 1px solid var(--borda);
@@ -252,11 +275,13 @@ body {
   gap: 14px; flex-wrap: wrap;
 }
 .faixa h1 { margin: 0; font-size: 1.35rem; font-weight: 600; }
+/* Botões de ações na faixa azul e área de conteúdo das páginas */
 .faixa-acoes { display: flex; gap: 10px; flex-wrap: wrap; }
 
 .conteudo { padding: 22px 26px 40px; }
 
 /* ============================ ALERTAS (5.5) ============================ */
+/* Alertas fixos (versão antiga das mensagens); as notificações flutuantes abaixo são as usadas hoje */
 .alerta {
   padding: 11px 15px; border-radius: 7px; margin-bottom: 16px;
   font-weight: 600; box-shadow: var(--sombra);
@@ -267,6 +292,7 @@ body {
 .alerta.erro { background: var(--erro-fundo); color: var(--erro); border-left: 4px solid var(--erro); }
 
 /* ======================= NOTIFICAÇÕES ======================= */
+/* Contêiner flutuante (canto da tela) e cada cartão de notificação; cores por tipo: sucesso, erro, info, atenção */
 .notificacoes {
   position: fixed;
   top: 76px;
@@ -312,6 +338,7 @@ body {
 @keyframes notificacaoSair { to { opacity: 0; transform: translateX(25px); } }
 
 /* ============================ BOTOES ============================ */
+/* Botão base; variações: primario (cor de destaque), claro, perigo (vermelho), pequeno */
 .botao {
   display: inline-block;
   background: #fff; color: var(--azul);
@@ -337,6 +364,7 @@ body {
 .faixa .botao.secundario:hover { background: rgba(255,255,255,.15); }
 
 /* ============================ CARDS ============================ */
+/* Cartões do dashboard (grade) e cada cartão; variações de cor: .verde e .roxo */
 .cartoes {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -380,6 +408,7 @@ body {
 .cartao.roxo .numero { color: var(--navy); }
 .cartao.roxo .cartao-icone { background: #e4edfa; color: var(--navy); }
 
+/* Painel: caixa branca genérica de conteúdo (usada em "Sobre o sistema" e no início do atendimento) */
 .painel {
   background: #fff; border-radius: 10px; box-shadow: var(--sombra);
   padding: 20px 22px; margin-bottom: 20px;
@@ -403,6 +432,7 @@ body {
 .subtitulo { color: var(--texto-suave); margin-top: -8px; }
 
 /* ============================ TABELA ============================ */
+/* Tabela genérica: cabeçalho, linhas com destaque ao passar o mouse, coluna de ações */
 .tabela {
   width: 100%; border-collapse: collapse;
   background: #fff; border-radius: 10px; overflow: hidden;
@@ -428,6 +458,7 @@ body {
 }
 
 /* etiquetas de tipo */
+/* Etiquetas de tipo (pílulas coloridas): genérica, cão, gato, sem espécie */
 .etiqueta {
   display: inline-block; padding: 3px 11px; border-radius: 999px;
   font-size: .75rem; font-weight: 700; background: #e7ecf3; color: #55627a;
@@ -438,6 +469,7 @@ body {
 .etiqueta.sem-especie { background: var(--erro-fundo); color: var(--erro); }
 
 /* ============================ FORMULARES ============================ */
+/* Campos de formulário: rótulo, entradas, foco, dicas, checkbox e campos que só aparecem conforme o tipo (.campo-dinamico, controlados por JS) */
 .campo { display: flex; flex-direction: column; gap: 5px; margin-bottom: 13px; }
 .campo > label { font-size: .84rem; font-weight: 600; color: var(--texto); }
 .campo input, .campo select, .campo textarea {
@@ -452,6 +484,7 @@ body {
 .checkbox { flex-direction: row; align-items: center; gap: 9px; }
 .checkbox input { width: 17px; height: 17px; }
 .campo-dinamico { display: none; }
+/* Caixa de aviso amarela */
 .aviso {
   background: #fff8e1; border: 1px solid #f0e0a0; color: #7a6100;
   padding: 9px 13px; border-radius: 7px; font-size: .85rem; margin: 0 0 13px;
@@ -459,6 +492,7 @@ body {
 .aviso a { color: #9a7b00; }
 
 /* filtros do historico */
+/* Faixa de filtros/pesquisa acima das tabelas */
 .filtros {
   background: #fff; border-radius: 10px; box-shadow: var(--sombra);
   padding: 16px 18px; margin-bottom: 18px;
@@ -466,6 +500,7 @@ body {
 }
 .filtros .campo { flex: 1; min-width: 150px; margin-bottom: 0; }
 .filtros .acoes-form { display: flex; gap: 9px; }
+/* Autocomplete: campo de busca com ícone e lista suspensa de sugestões (montada em base.html/JS) */
 .campo-autocomplete { position: relative; }
 .campo-autocomplete > .material-symbols-outlined {
   position: absolute; left: 10px; top: 9px;
@@ -535,6 +570,7 @@ body {
 .filtros-animais .campo { min-width: min(440px, 100%); }
 .filtros-animais .campo-busca input { min-width: 280px; }
 
+/* Painel de tabela: caixa com cabeçalho (título e "exibir N registros") e rolagem horizontal */
 .tabela-painel {
   background: #fff;
   border: 1px solid #e1e7ee;
@@ -570,6 +606,7 @@ body {
   background: #fff; color: var(--texto); font-size: .85rem;
 }
 .tabela-scroll { overflow-x: auto; }
+/* Tabela das listagens (histórico/animais/espécies): colunas de nome, data e etiqueta */
 .tabela-historico {
   box-shadow: none; border: 0; border-radius: 0;
   min-width: 920px;
@@ -588,10 +625,12 @@ body {
 .tabela-historico .data-coluna { color: #60728a; }
 .tabela-historico .nome-coluna { color: var(--navy); font-weight: 700; }
 .tabela-historico .etiqueta { font-size: .7rem; padding: 5px 11px; }
+/* Selo com o valor pago em R$ */
 .valor-badge {
   display: inline-block; color: #007f78; background: #e2f8f4;
   border-radius: 14px; padding: 5px 10px; font-size: .76rem; font-weight: 700;
 }
+/* Detalhes expansíveis de atendimento (<details>): versão antiga, hoje os detalhes abrem em modal */
 .detalhes-atendimento { position: relative; }
 .detalhes-atendimento summary {
   width: 32px; height: 32px; border-radius: 7px;
@@ -628,6 +667,7 @@ body {
 .tabela-cadastro .acoes {
   display: flex; align-items: center; gap: 8px;
 }
+/* Botões de ícone da coluna Ações (ver, editar, remover) */
 .acao-icone {
   width: 32px; height: 32px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
@@ -644,6 +684,7 @@ body {
 .acoes-form form { margin: 0; }
 
 /* ============================ MODAIS ============================ */
+/* Modal: fundo escuro cobrindo a tela (oculto por padrão; o JS muda para display:flex) e caixa central */
 .modal {
   display: none;
   position: fixed; inset: 0;
@@ -690,6 +731,7 @@ body {
 .modal-aviso { color: var(--erro); font-size: .84rem; font-weight: 600; }
 
 /* resumo do atendimento (confirmacao) */
+/* Resumo em lista (rótulo à esquerda, valor à direita) usado nos modais de detalhes e confirmação */
 .resumo { list-style: none; padding: 0; margin: 0 0 14px; }
 .resumo li {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -711,6 +753,7 @@ body {
   margin-bottom: 8px; color: var(--azul); font-size: .82rem; font-weight: 600;
 }
 .resumo-cabecalho .material-symbols-outlined { font-size: 19px; }
+/* Indicador de etapas do atendimento (1 Dados -> 2 Confirmar); .ativa e .concluida mudam a cor */
 .etapas-atendimento {
   display: flex; align-items: center; justify-content: center;
   gap: 9px; margin-top: 16px; color: #a0adbc; font-size: .74rem; font-weight: 600;
@@ -729,6 +772,7 @@ body {
 .etapas-atendimento .linha.concluida { background: #a7d7bd; }
 .modal-rodape .botao { display: inline-flex; align-items: center; gap: 6px; }
 .modal-rodape .botao:disabled { opacity: .7; cursor: wait; }
+/* Texto explicativo vindo dos métodos polimórficos das espécies */
 .detalhe-polimorfico {
   background: #f4f8fd; border-left: 4px solid var(--azul);
   padding: 10px 13px; font-size: .83rem; color: var(--texto-suave);
@@ -736,6 +780,7 @@ body {
 }
 
 /* ============================ ESTADOS VAZIOS / ERRO ============================ */
+/* Mensagem de "nenhum registro" e página de erro (404/500) */
 .vazio {
   background: #fff; border: 1px dashed var(--borda); border-radius: 10px;
   padding: 34px; text-align: center; color: var(--texto-suave);
@@ -746,6 +791,7 @@ body {
 .pagina-erro h1 { font-size: 3rem; color: var(--azul); margin-bottom: 4px; }
 
 /* ============================ RESPONSIVO ============================ */
+/* Em telas de até 900px (celulares/tablets) o layout é reorganizado abaixo */
 @media (max-width: 900px) {
   .sidebar { transform: translateX(-100%); transition: transform .25s ease; }
   .sidebar.aberta { transform: translateX(0); }

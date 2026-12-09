@@ -3,10 +3,42 @@
 Pilares demonstrados: abstracao, heranca e polimorfismo.
 Cada especie sabe calcular o valor de um atendimento (calcular_valor)
 e apresentar seus detalhes de forma polimorfica (imprimir_detalhes).
+
+Em linguagem simples: cada tipo de animal tem uma tabela de precos propria.
+Especie e o modelo generico; Cao soma um acrescimo conforme o porte e Gato
+soma uma taxa quando precisa de manejo especial (animal agitado).
 """
 
+# Precos padrao (em reais) usados quando nenhum valor e informado.
 VALOR_CONSULTA_PADRAO = 80.0
 VALOR_PROCEDIMENTO_PADRAO = 50.0
+
+
+def _normalizar_bool(valor, nome="valor"):
+    """Converte valores comuns para bool sem tratar ``"false"`` como True.
+
+    Parametros:
+        valor: bool, None, 0/1 ou texto ("sim", "true", "nao", "off"...).
+        nome: nome do campo, usado na mensagem de erro.
+    Retorno: True ou False.
+    Excecoes: ValueError se o valor nao puder ser entendido como booleano.
+    """
+    # Em Python, bool("false") seria True; por isso o texto e tratado a mao.
+    if isinstance(valor, bool):
+        return valor
+    if valor is None:
+        return False
+    if isinstance(valor, (int, float)):
+        if valor in (0, 1):
+            return bool(valor)
+        raise ValueError(f"{nome} deve ser booleano.")
+    if isinstance(valor, str):
+        texto = valor.strip().lower()
+        if texto in {"1", "true", "sim", "s", "yes", "y", "on"}:
+            return True
+        if texto in {"0", "false", "nao", "não", "n", "no", "off", ""}:
+            return False
+    raise ValueError(f"{nome} deve ser booleano.")
 
 
 class Especie:
@@ -16,13 +48,23 @@ class Especie:
         nome: nome da especie (ex.: 'Coelho', 'Ave').
         valor_consulta: valor base da consulta (R$).
         valor_procedimento: valor cobrado por procedimento (R$).
+        id: identificador no banco (None ate ser salva).
     """
 
+    # Texto gravado na coluna "tipo" do banco; subclasses sobrescrevem.
     TIPO = "especie"
 
     def __init__(self, nome, valor_consulta=VALOR_CONSULTA_PADRAO,
                  valor_procedimento=VALOR_PROCEDIMENTO_PADRAO, id=None):
-        """Cria uma especie validando nome, consulta e preco do procedimento."""
+        """Cria uma especie validando nome, consulta e preco do procedimento.
+
+        Parametros:
+            nome: nome da especie (obrigatorio).
+            valor_consulta / valor_procedimento: numeros >= 0 (reais).
+            id: identificador vindo do banco (opcional).
+        Excecoes: ValueError para nome vazio, valores nao numericos
+        ou negativos.
+        """
         if not str(nome).strip():
             raise ValueError("O nome da especie nao pode ser vazio.")
         self._nome = str(nome).strip()
@@ -46,7 +88,10 @@ class Especie:
 
     @nome.setter
     def nome(self, valor):
-        """Valida e atualiza o nome da especie."""
+        """Valida e atualiza o nome da especie.
+
+        Excecoes: ValueError se vazio.
+        """
         if not str(valor).strip():
             raise ValueError("O nome da especie nao pode ser vazio.")
         self._nome = str(valor).strip()
@@ -58,7 +103,10 @@ class Especie:
 
     @valor_consulta.setter
     def valor_consulta(self, valor):
-        """Converte, valida e atualiza o valor da consulta."""
+        """Converte, valida e atualiza o valor da consulta.
+
+        Excecoes: ValueError se nao numerico ou negativo.
+        """
         try:
             valor = float(valor)
         except (TypeError, ValueError):
@@ -74,7 +122,10 @@ class Especie:
 
     @valor_procedimento.setter
     def valor_procedimento(self, valor):
-        """Converte, valida e atualiza o valor de cada procedimento."""
+        """Converte, valida e atualiza o valor de cada procedimento.
+
+        Excecoes: ValueError se nao numerico ou negativo.
+        """
         try:
             valor = float(valor)
         except (TypeError, ValueError):
@@ -89,6 +140,10 @@ class Especie:
 
         Metodo polimorfico: as subclasses sobrescrevem para aplicar
         variacoes de preco (porte do cao, manejo especial do gato).
+
+        Parametro: qtd_procedimentos (inteiro > 0).
+        Retorno: valor total em reais (float).
+        Excecoes: ValueError se a quantidade for invalida.
         """
         if not isinstance(qtd_procedimentos, int) or qtd_procedimentos <= 0:
             raise ValueError(
@@ -97,7 +152,10 @@ class Especie:
 
     # ---------------------------------------------------------- descricao
     def detalhes(self):
-        """Texto com as informacoes proprias da especie (sobrescrito)."""
+        """Texto com as informacoes proprias da especie (sobrescrito).
+
+        Retorno: texto com os valores de consulta e procedimento.
+        """
         return f"Consulta R$ {self._valor_consulta:.2f} | " \
                f"Procedimento R$ {self._valor_procedimento:.2f}"
 
@@ -122,7 +180,14 @@ class Especie:
 
         A coluna 'tipo' da tabela 'especie' indica qual classe instanciar,
         preservando o polimorfismo na leitura (padrao da persistencia).
+
+        Parametros:
+            row: tupla/linha do banco: (id, nome, valor_consulta,
+                valor_procedimento, tipo, porte, manejo_especial).
+            tipo: forca o tipo ("cao", "gato"); se None, le de row[4].
+        Retorno: instancia de Cao, Gato ou Especie conforme o tipo.
         """
+        # Se o tipo nao foi dado nem existe na linha, assume especie generica.
         tipo = tipo or (row[4] if len(row) > 4 else "especie")
         id_, nome, valor_consulta, valor_procedimento = row[0], row[1], row[2], row[3]
 
@@ -132,13 +197,17 @@ class Especie:
         if tipo == "gato":
             # row = (id, nome, valor_consulta, valor_procedimento, tipo,
             #        porte, manejo_especial)  -> manejo esta no indice 6
-            manejo = bool(row[6]) if len(row) > 6 else False
+            manejo = (_normalizar_bool(row[6], "manejo_especial")
+                      if len(row) > 6 else False)
             return Gato(nome, valor_consulta, valor_procedimento,
                         manejo_especial=manejo, id=id_)
         return Especie(nome, valor_consulta, valor_procedimento, id=id_)
 
     def __str__(self):
-        """Retorna o nome da especie acompanhado dos seus valores."""
+        """Retorna o nome da especie acompanhado dos seus valores.
+
+        Usa detalhes(), logo cada subclasse mostra seu proprio texto.
+        """
         return f"{self._nome} ({self.detalhes()})"
 
 
@@ -150,12 +219,17 @@ class Cao(Especie):
     """
 
     TIPO = "cao"
+    # Percentual de acrescimo sobre a consulta (0.20 = 20%).
     ACRESCIMO_PORTE = {"pequeno": 0.0, "medio": 0.20, "grande": 0.50}
 
     def __init__(self, nome, valor_consulta=VALOR_CONSULTA_PADRAO,
                  valor_procedimento=VALOR_PROCEDIMENTO_PADRAO,
                  porte="medio", id=None):
-        """Cria um cao e valida o porte depois de inicializar os dados comuns."""
+        """Cria um cao e valida o porte depois de inicializar os dados comuns.
+
+        Parametro extra: porte ("pequeno", "medio" ou "grande").
+        Excecoes: ValueError (alem das da Especie) se o porte for invalido.
+        """
         super().__init__(nome, valor_consulta, valor_procedimento, id=id)
         self.porte = porte  # usa a property (valida o valor)
 
@@ -166,7 +240,10 @@ class Cao(Especie):
 
     @porte.setter
     def porte(self, valor):
-        """Normaliza e valida o porte do cao."""
+        """Normaliza e valida o porte do cao.
+
+        Excecoes: ValueError se nao for pequeno, medio ou grande.
+        """
         valor = str(valor).strip().lower()
         if valor not in self.ACRESCIMO_PORTE:
             raise ValueError(
@@ -175,11 +252,17 @@ class Cao(Especie):
 
     @property
     def acrecimo_percentual(self):
-        """Retorna o percentual de acrescimo correspondente ao porte."""
+        """Retorna o percentual de acrescimo correspondente ao porte (0.5 = 50%)."""
         return self.ACRESCIMO_PORTE[self._porte]
 
     def calcular_valor(self, qtd_procedimentos):
-        """Sobrescrita: consulta com acrecimo do porte + procedimentos."""
+        """Sobrescrita: consulta com acrecimo do porte + procedimentos.
+
+        Parametro: qtd_procedimentos (inteiro > 0). Retorno: total (float).
+        Excecoes: ValueError se a quantidade for invalida.
+        """
+        # A chamada a super() serve para reaproveitar a validacao da quantidade;
+        # o valor retornado e recalculado abaixo com o acrescimo do porte.
         base = super().calcular_valor(qtd_procedimentos)
         consulta_com_acrecimo = self._valor_consulta * (1 + self.acrecimo_percentual)
         return consulta_com_acrecimo + qtd_procedimentos * self._valor_procedimento
@@ -192,7 +275,10 @@ class Cao(Especie):
                 f"Procedimento R$ {self._valor_procedimento:.2f}")
 
     def imprimir_detalhes(self, atendimento):
-        """Sobrescrita polimorfica: acrescenta o porte do animal."""
+        """Sobrescrita polimorfica: acrescenta o porte do animal.
+
+        Parametro: atendimento (Atendimento ja realizado).
+        """
         return super().imprimir_detalhes(atendimento) + \
             f" | Porte: {self._porte}"
 
@@ -202,6 +288,8 @@ class Gato(Especie):
 
     Quando manejo_especial = True (animal agitado ou agressivo),
     soma-se uma taxa fixa de manejo ao atendimento.
+
+    Atributo extra: manejo_especial (bool).
     """
 
     TIPO = "gato"
@@ -210,9 +298,14 @@ class Gato(Especie):
     def __init__(self, nome, valor_consulta=VALOR_CONSULTA_PADRAO,
                  valor_procedimento=VALOR_PROCEDIMENTO_PADRAO,
                  manejo_especial=False, id=None):
-        """Cria um gato e registra se ele precisa de manejo especial."""
+        """Cria um gato e registra se ele precisa de manejo especial.
+
+        Parametro extra: manejo_especial (bool ou texto como "true"/"sim").
+        Excecoes: ValueError se o valor nao for booleano reconhecivel.
+        """
         super().__init__(nome, valor_consulta, valor_procedimento, id=id)
-        self.manejo_especial = bool(manejo_especial)
+        self.manejo_especial = _normalizar_bool(
+            manejo_especial, "manejo_especial")
 
     @property
     def taxa_manejo(self):
@@ -220,7 +313,10 @@ class Gato(Especie):
         return self.TAXA_MANEJO if self.manejo_especial else 0.0
 
     def calcular_valor(self, qtd_procedimentos):
-        """Sobrescrita: soma a taxa de manejo quando aplicavel."""
+        """Sobrescrita: soma a taxa de manejo quando aplicavel.
+
+        Retorno: valor base da Especie + taxa_manejo (0 se nao houver manejo).
+        """
         return super().calcular_valor(qtd_procedimentos) + self.taxa_manejo
 
     def detalhes(self):
@@ -232,7 +328,7 @@ class Gato(Especie):
                 f"Procedimento R$ {self._valor_procedimento:.2f}")
 
     def imprimir_detalhes(self, atendimento):
-        """Sobrescrita polimorfica: acrescenta a taxa de manejo."""
+        """Sobrescrita polimorfica: acrescenta a taxa de manejo (se houver)."""
         texto = super().imprimir_detalhes(atendimento)
         if self.manejo_especial:
             texto += f" | Taxa de manejo: R$ {self.TAXA_MANEJO:.2f}"

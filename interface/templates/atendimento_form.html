@@ -1,4 +1,13 @@
 {% extends "base.html" %}
+{#
+  Arquivo: templates/atendimento_form.html — rotas GET/POST /atendimentos/novo
+  Fluxo de atendimento em 2 etapas, ambas em modais:
+    Etapa 1: _modal_atendimento.html (escolher animal e quantidade);
+    Etapa 2: modal "Revisar atendimento" (aqui), exibido só quando o servidor
+    já calculou o valor. Confirmar envia POST para /atendimentos/registrar.
+  Variáveis: animais, valores, atendimento (prévia calculada ou None), animal,
+  composicao (detalhamento do preço) e abrir_modal_atendimento.
+#}
 {% block titulo %}Novo atendimento{% endblock %}
 {% block pagina_topo %}Atendimentos · Novo{% endblock %}
 {% block pagina %}Registrar atendimento{% endblock %}
@@ -7,7 +16,9 @@
 {% endblock %}
 {% block conteudo %}
 
+{# Só permite atendimento se existir ao menos um animal cadastrado (else no fim) #}
 {% if animais %}
+{# Painel de boas-vindas com o botão que abre a etapa 1 #}
 <div class="painel atendimento-inicio">
   <div class="atendimento-inicio-icone">
     <span class="material-symbols-outlined">medical_services</span>
@@ -25,6 +36,7 @@
 {% include '_modal_atendimento.html' %}
 
 {# ---------------- segunda etapa: revisão e confirmação ---------------- #}
+{# Condicional: a etapa 2 só aparece se "atendimento" (prévia calculada) existir. Abre sozinha via data-modal-aberto #}
 {% if atendimento %}
 <div class="modal" id="modal-confirmacao" data-modal-aberto="modal-confirmacao">
   <div class="modal-caixa">
@@ -40,6 +52,7 @@
         <span class="material-symbols-outlined">fact_check</span>
         <span>Confira os dados antes de registrar</span>
       </div>
+      {# Resumo do cálculo: consulta + (acréscimo de porte OU manejo especial) + procedimentos = total #}
       <ul class="resumo resumo-composicao">
         <li><span>Animal</span><strong>{{ animal.nome }}</strong></li>
         <li><span>Tutor</span><strong>{{ animal.tutor }}</strong></li>
@@ -48,6 +61,7 @@
           <span>Consulta</span>
           <strong>R$ {{ '%.2f' | format(composicao.consulta_base) }}</strong>
         </li>
+        {# Linha exibida apenas para cães: acréscimo percentual conforme o porte #}
         {% if composicao.adicional_porte > 0 %}
         <li>
           <span>Acréscimo de porte ({{ '%.0f' | format(animal.especie.acrecimo_percentual * 100) }}%)</span>
@@ -58,6 +72,7 @@
           <span>Procedimentos</span>
           <strong>{{ composicao.qtd_procedimentos }} × R$ {{ '%.2f' | format(composicao.valor_unitario) }} = R$ {{ '%.2f' | format(composicao.subtotal_procedimentos) }}</strong>
         </li>
+        {# Linha exibida apenas para gatos com manejo especial: taxa fixa #}
         {% if composicao.taxa_manejo > 0 %}
         <li>
           <span>Manejo especial</span>
@@ -67,6 +82,7 @@
         <li class="destaque"><span>Valor total</span><strong>R$ {{ '%.2f' | format(atendimento.valor) }}</strong></li>
       </ul>
       <p class="detalhe-polimorfico">{{ animal.especie.imprimir_detalhes(atendimento) }}</p>
+      {# Etapa 2 ativa; a 1 já está concluída #}
       <div class="etapas-atendimento">
         <span class="etapa concluida"><b>✓</b> Dados</span>
         <span class="linha concluida"></span>
@@ -75,6 +91,7 @@
     </div>
     <div class="modal-rodape">
       <button class="botao claro" type="button" onclick="fecharModal('modal-confirmacao')">Voltar e editar</button>
+      {# Formulário de confirmação (POST /atendimentos/registrar): reenvia animal e quantidade em campos ocultos; confirmarRegistro() evita duplo clique #}
       <form method="post" action="{{ url_for('registrar_atendimento') }}"
             onsubmit="return confirmarRegistro(this)" style="display:inline">
         <input type="hidden" name="animal_id" value="{{ animal.id }}">
@@ -89,6 +106,7 @@
 {% endif %}
 
 {% else %}
+{# Sem animais cadastrados: orienta a cadastrar um primeiro #}
 <div class="vazio">
   Nenhum animal cadastrado.
   <a href="{{ url_for('novo_animal') }}">Cadastrar animal</a> antes de
@@ -97,6 +115,7 @@
 {% endif %}
 
 <script>
+// Evita envio duplo: na primeira vez desativa o botão e mostra "Registrando..."; cliques seguintes são ignorados
 function confirmarRegistro(form) {
   var botao = form.querySelector('button[type="submit"]');
   if (form.dataset.enviando === 'true') return false;

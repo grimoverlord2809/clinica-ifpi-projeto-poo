@@ -1,12 +1,22 @@
 {% extends "base.html" %}
+{#
+  Arquivo: templates/animais.html — rotas GET /animais, /animais/novo e
+  /animais/<id>/editar.
+  Lista de animais (tabela) com busca, modais de detalhes e um modal de
+  cadastro/edição. Variáveis: animais, especies, busca, modal ('novo',
+  'editar' ou None), form_action (URL do formulário) e valores (campos
+  preenchidos, usado ao editar ou reabrir após erro).
+#}
 {% block titulo %}Animais{% endblock %}
 {% block pagina_topo %}Cadastros · Animais{% endblock %}
 {% block pagina %}Animais cadastrados{% endblock %}
+{# Botão da faixa azul: abre o modal de cadastro via JavaScript (novoAnimal, no fim do arquivo) #}
 {% block acoes %}
 <button class="botao" onclick="novoAnimal()">+ Novo animal</button>
 {% endblock %}
 {% block conteudo %}
 
+{# Formulário de pesquisa (GET): envia ?busca=texto para /animais #}
 <form class="filtros filtros-animais" method="get">
   <div class="campo">
     <label for="f-busca-animal">Pesquisar animal</label>
@@ -23,8 +33,10 @@
   </div>
 </form>
 
+{# Condicional: há animais -> mostra a tabela; senão (mais abaixo) mostra aviso de lista vazia #}
 {% if animais %}
 <section class="tabela-painel">
+  {# Cabeçalho da tabela; se houve busca, informa o termo pesquisado #}
   <div class="tabela-painel-cabecalho">
     <div><h2>Lista de animais</h2><p>Animais cadastrados e suas espécies associadas{% if busca %} — resultados para “{{ busca }}”{% endif %}</p></div>
     <div class="tabela-controle"><span>Exibir</span><select aria-label="Quantidade de registros por página"><option>30</option><option>50</option><option>100</option></select><span>registros por página</span></div>
@@ -33,14 +45,18 @@
       <table class="tabela tabela-historico tabela-cadastro">
        <thead><tr><th>Código</th><th>Nome</th><th>Tutor</th><th>Idade</th><th>Espécie</th><th>Raça</th><th>Ações</th></tr></thead>
       <tbody>
+        {# Loop: uma linha da tabela para cada animal #}
         {% for animal in animais %}
         <tr>
+          {# Código com 6 dígitos (ex.: 000012) #}
           <td class="codigo-coluna">{{ '%06d' | format(animal.id) }}</td>
           <td class="nome-coluna">{{ animal.nome }}</td>
           <td>{{ animal.tutor }}</td>
           <td>{{ animal.idade }} ano(s)</td>
+          {# Espécie como etiqueta colorida (classe = tipo: especie/cao/gato) ou "Sem espécie" #}
           <td>{% if animal.especie %}<span class="etiqueta {{ animal.especie.TIPO }}">{{ animal.especie.nome }}</span>{% else %}<span class="etiqueta sem-especie">Sem espécie</span>{% endif %}</td>
           <td>{{ animal.raca.nome if animal.raca else 'Sem raça informada' }}</td>
+           {# Ações: ver detalhes (modal), editar (link GET) e remover (abre confirmação em base.html) #}
            <td class="acoes">
              <button class="acao-icone" title="Ver detalhes" type="button"
                      aria-label="Ver detalhes de {{ animal.nome }}"
@@ -57,6 +73,7 @@
   </div>
 </section>
 {% else %}
+{# Lista vazia: mensagem diferente se foi uma busca sem resultado ou se não há cadastros #}
 <div class="vazio">
   {% if busca %}
   Nenhum animal encontrado para “{{ busca }}”.
@@ -69,6 +86,7 @@
 {% endif %}
 
 {# ---------------- modal de visualizacao dos dados do animal ---------------- #}
+{# Loop: gera um modal de detalhes (oculto) para cada animal; aberto pelo botão "olho" da tabela #}
 {% if animais %}
   {% for animal in animais %}
   <div class="modal" id="modal-detalhes-animal-{{ animal.id }}">
@@ -92,6 +110,7 @@
           </li>
           <li><span>Raça</span><strong>{{ animal.raca.nome if animal.raca else 'Sem raça informada' }}</strong></li>
         </ul>
+        {# detalhes() é um método polimórfico: texto diferente para cada tipo de espécie #}
         {% if animal.especie %}
         <p class="detalhe-polimorfico">{{ animal.especie.detalhes() }}</p>
         {% endif %}
@@ -107,12 +126,15 @@
 {% endif %}
 
 {# ---------------- modal de cadastro/edição de animal ---------------- #}
+{# Se "modal" foi informado pelo Python (novo/editar), o JS do base.html abre este modal ao carregar #}
 <div class="modal" id="modal-animal" {% if modal %}data-modal-aberto="modal-animal"{% endif %}>
   <div class="modal-caixa">
     <div class="modal-cabecalho">
+      {# Título muda conforme o modo (editar x cadastrar) #}
       <h3>{{ 'Editar animal' if modal == 'editar' else 'Cadastrar animal' }}</h3>
       <button class="modal-fechar" onclick="fecharModal('modal-animal')">×</button>
     </div>
+    {# POST para form_action (/animais/novo ou /animais/<id>/editar); valores.get(...) reexibe dados digitados/atuais #}
     <form method="post" action="{{ form_action }}">
       <div class="modal-corpo">
         <div class="campo">
@@ -130,15 +152,18 @@
           <input type="number" id="an-idade" name="idade" required min="0" max="120"
                  placeholder="Ex.: 5" value="{{ valores.get('idade', '') }}">
         </div>
+        {# Seleção da espécie (opcional, mas necessária para atendimentos); loop sobre as espécies cadastradas #}
         <div class="campo">
           <label for="an-especie">Espécie cadastrada (associação 1:1)</label>
           <select id="an-especie" name="especie_id">
             <option value="">— sem espécie (atendimento será bloqueado) —</option>
             {% for especie in especies %}
+            {# "selected" marca a espécie atual do animal #}
             <option value="{{ especie.id }}"
               {% if valores.get('especie_id') == especie.id|string %}selected{% endif %}>
               {{ especie.nome }} —
               {{ {'cao': 'Cão', 'gato': 'Gato', 'especie': 'Espécie genérica'}[especie.TIPO] }}
+              {# Detalhe extra conforme o tipo: porte (cão) ou manejo especial (gato) #}
               {% if especie.TIPO == 'cao' %}
                 — porte {{ especie.porte }}
               {% elif especie.TIPO == 'gato' %}
@@ -148,6 +173,7 @@
             </option>
             {% endfor %}
           </select>
+          {# Sem espécies cadastradas: orienta o usuário a cadastrar uma antes #}
           {% if not especies %}
           <span class="dica">Nenhuma espécie cadastrada —
             <a href="{{ url_for('nova_especie') }}">cadastre uma espécie</a> primeiro.</span>
@@ -170,6 +196,8 @@
 </div>
 
 <script>
+// Prepara o modal para um NOVO animal: limpa campos, aponta o formulário
+// para /animais/novo, ajusta o título e abre o modal
 function novoAnimal() {
   // limpa o formulário para um cadastro novo
   document.getElementById('modal-animal').querySelector('form').reset();

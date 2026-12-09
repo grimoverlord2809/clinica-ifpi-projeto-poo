@@ -1,14 +1,29 @@
+{#
+  Arquivo: templates/base.html
+  Layout BASE de todo o sistema (herdado pelas outras páginas com
+  {% extends "base.html" %}). Contém: <head> (título, ícone, fontes, CSS),
+  menu lateral, topo, faixa de título, área de conteúdo, notificações
+  (mensagens flash), modal de confirmação de remoção e o JavaScript comum.
+  Blocos que as páginas filhas preenchem: titulo, pagina_topo, pagina,
+  acoes e conteudo.
+#}
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
+  {# Faz o site se ajustar a telas de celular #}
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  {# Título da aba do navegador; cada página define o bloco "titulo" #}
   <title>{% block titulo %}Dashboard{% endblock %} | Clínica Veterinária</title>
+  {# Ícone da aba (favicon) #}
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo-veterinaria.png') }}">
+  {# Fontes externas: conexão antecipada e ícones Material Symbols #}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0,0" rel="stylesheet">
+  {# Folha de estilos do sistema (static/style.css) #}
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {# Aplica o tema salvo (claro/escuro) antes de desenhar a página, evitando "piscar" #}
   <script>
     (function () {
       var tema = localStorage.getItem('clinica-tema') || 'claro';
@@ -16,15 +31,18 @@
     }());
   </script>
 </head>
+{# A classe do body leva o nome da rota atual (ex.: pagina-listar-animais), útil para estilos específicos #}
 <body class="pagina-{{ request.endpoint|replace('_', '-') }}">
 
 {# ---------------- menu lateral (estilo dashboard) ---------------- #}
 <aside class="sidebar" id="sidebar">
+  {# Logotipo da clínica #}
   <div class="logo">
     <img class="logo-imagem" src="{{ url_for('static', filename='img/logo-veterinaria.png') }}" alt="Logo da Clínica Veterinária">
     <span class="logo-label">CLÍNICA VET</span>
   </div>
 
+  {# Links de navegação; a classe "ativo" destaca o item da página atual (comparando request.endpoint) #}
   <nav class="menu">
     <p class="menu-grupo">Aplicações</p>
     <a href="{{ url_for('index') }}"
@@ -49,12 +67,14 @@
     </a>
   </nav>
 
+  {# "Sair" apenas volta ao início (o sistema não tem login) #}
   <a class="menu-sair" href="{{ url_for('index') }}"><span class="material-symbols-outlined">logout</span><span class="menu-label">Sair</span></a>
 </aside>
 
 {# ---------------- conteúdo principal ---------------- #}
 <div class="principal">
 
+  {# Barra superior: botão do menu, título, botão de tema e dados do usuário (fixos/ilustrativos) #}
   <header class="topo">
     <button class="hamburger" onclick="alternarMenu()" aria-label="Fixar ou recolher menu" title="Fixar/recolher menu"><span class="material-symbols-outlined">menu</span></button>
     <span class="topo-titulo">{% block pagina_topo %}Dashboard{% endblock %}</span>
@@ -74,15 +94,19 @@
     <div class="faixa-acoes">{% block acoes %}{% endblock %}</div>
   </div>
 
+  {# Área principal: aqui entra o conteúdo específico de cada página #}
   <main class="conteudo">
     {% block conteudo %}{% endblock %}
   </main>
 </div>
 
 {# 5.5: notificações flutuantes, acima das modais e sem traceback #}
+{# Lê as mensagens enviadas pelo Python com flash() (categorias: ok, erro, aviso) #}
 {% with mensagens = get_flashed_messages(with_categories=true) %}
+  {# Só desenha o contêiner se houver mensagens #}
   {% if mensagens %}
   <div class="notificacoes" aria-live="polite" aria-atomic="true">
+    {# Para cada mensagem: define o tipo visual, o título e o ícone conforme a categoria #}
     {% for categoria, msg in mensagens %}
       {% set tipo = 'sucesso' if categoria == 'ok' else ('erro' if categoria == 'erro' else ('atencao' if categoria in ('aviso', 'warning') else 'info')) %}
       {% set titulo = 'Sucesso' if tipo == 'sucesso' else ('Erro' if tipo == 'erro' else ('Atenção' if tipo == 'atencao' else 'Informação')) %}
@@ -101,6 +125,7 @@
 {% endwith %}
 
 {# ---------------- modal de confirmação de remoção (compartilhado) ---------------- #}
+{# O texto e a URL (action) do formulário são preenchidos por pedirRemocao() no JavaScript; o envio é POST #}
 <div class="modal" id="modal-remocao">
   <div class="modal-caixa modal-pequeno">
     <div class="modal-cabecalho perigo">
@@ -120,15 +145,20 @@
   </div>
 </div>
 
+{# JavaScript comum a todas as páginas: modais, autocomplete, menu, tema e notificações #}
 <script>
+// Mostra o modal cujo id foi informado
 function abrirModal(id) {
   var m = document.getElementById(id);
   if (m) m.style.display = 'flex';
 }
+// Esconde o modal cujo id foi informado
 function fecharModal(id) {
   var m = document.getElementById(id);
   if (m) m.style.display = 'none';
 }
+// Ativa os campos de busca com sugestões (inputs com data-autocomplete="true"):
+// filtra as opções ao digitar e guarda o id escolhido em um campo oculto
 function inicializarAutocompletes() {
   document.querySelectorAll('[data-autocomplete="true"]').forEach(function (input) {
     var lista = document.getElementById(input.dataset.autocompleteList);
@@ -191,6 +221,7 @@ function alternarMenu() {
   sidebar.classList.toggle('fixado');
   sidebar.classList.toggle('aberta');
 }
+// Atualiza ícone e texto do botão conforme o tema atual
 function atualizarBotaoTema() {
   var escuro = document.documentElement.dataset.tema === 'escuro';
   var botao = document.getElementById('tema-botao');
@@ -199,6 +230,7 @@ function atualizarBotaoTema() {
   botao.setAttribute('aria-label', escuro ? 'Ativar modo claro' : 'Ativar modo escuro');
   botao.title = escuro ? 'Ativar modo claro' : 'Ativar modo escuro';
 }
+// Troca entre tema claro e escuro e salva a escolha no navegador (localStorage)
 function alternarTema() {
   var atual = document.documentElement.dataset.tema === 'escuro' ? 'escuro' : 'claro';
   var proximo = atual === 'escuro' ? 'claro' : 'escuro';
@@ -217,6 +249,7 @@ document.addEventListener('DOMContentLoaded', function () {
   sidebar.addEventListener('mouseleave', function () {
     sidebar.classList.remove('hover-aberta');
   });
+  // Cada notificação some sozinha após 6,5 s ou ao clicar no "×"
   document.querySelectorAll('.notificacao').forEach(function (notificacao) {
     var fechar = notificacao.querySelector('.notificacao-fechar');
     var remover = function () {

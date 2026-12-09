@@ -1,12 +1,23 @@
-{# Modal compartilhado para iniciar um novo atendimento. #}
+{#
+  Arquivo: templates/_modal_atendimento.html (parcial, incluído por outras páginas)
+  Modal "Novo atendimento" — Etapa 1 de 2: escolher o animal e a quantidade de
+  procedimentos. Envia POST para /atendimentos/novo, que calcula o valor e
+  mostra a confirmação (etapa 2, em atendimento_form.html).
+  Variáveis: animais (lista), valores (dados já digitados) e
+  abrir_modal_atendimento (se verdadeiro, o modal abre sozinho ao carregar).
+#}
+{# Valores do formulário (vazio se não houver) #}
 {% set form_valores = valores|default({}) %}
+{# namespace permite alterar a variável dentro do loop abaixo #}
 {% set animal_selecionado = namespace(nome='') %}
+{# Procura o animal já escolhido para reexibir o nome no campo de busca #}
 {% for item in animais %}
   {% if form_valores.get('animal_id', '') == item.id|string %}
     {% set animal_selecionado.nome = item.nome %}
   {% endif %}
 {% endfor %}
 
+{# Atributo data-modal-aberto: o JavaScript do base.html abre o modal quando presente #}
 <div class="modal" id="modal-atendimento"
      {% if abrir_modal_atendimento|default(false) %}data-modal-aberto="modal-atendimento"{% endif %}>
   <div class="modal-caixa">
@@ -17,8 +28,10 @@
       </div>
       <button class="modal-fechar" type="button" onclick="fecharModal('modal-atendimento')">×</button>
     </div>
+    {# Formulário (POST): envia animal_id e qtd_procedimentos #}
     <form method="post" action="{{ url_for('novo_atendimento') }}">
       <div class="modal-corpo">
+        {# Campo de busca de animal com sugestões (autocomplete controlado pelo JS do base.html) #}
         <div class="campo">
           <label for="at-animal">Animal *</label>
           <div class="campo-autocomplete">
@@ -30,10 +43,13 @@
                    aria-autocomplete="list" aria-controls="lista-animais-atendimento"
                    data-autocomplete="true" data-autocomplete-hidden="at-animal-id"
                    data-autocomplete-list="lista-animais-atendimento">
+            {# Campo oculto: guarda o id do animal escolhido (é este que vai ao servidor) #}
             <input type="hidden" id="at-animal-id" name="animal_id"
                    value="{{ form_valores.get('animal_id', '') }}">
+            {# Lista de sugestões: uma opção por animal cadastrado #}
             <div class="autocomplete-list" id="lista-animais-atendimento"
                  role="listbox" aria-label="Animais cadastrados">
+              {# Loop: cria um botão de sugestão para cada animal; data-search é o texto usado na busca #}
               {% for item in animais %}
               {% set especie_nome = item.especie.nome if item.especie else 'sem espécie' %}
               <button type="button" class="autocomplete-opcao"
@@ -44,11 +60,13 @@
                 <span>{{ item.tutor }} — {{ especie_nome }}</span>
               </button>
               {% endfor %}
+              {# Mensagem exibida pelo JS quando a busca não encontra nada #}
               <div class="autocomplete-vazio">Nenhum animal encontrado.</div>
             </div>
           </div>
           <span class="dica">Escolha um animal cadastrado para carregar a espécie e o tutor.</span>
         </div>
+        {# Quantidade de procedimentos (inteiro >= 1; padrão 1) #}
         <div class="campo">
           <label for="at-qtd">Quantidade de procedimentos *</label>
           <input type="number" id="at-qtd" name="qtd_procedimentos"
@@ -56,12 +74,14 @@
                  value="{{ form_valores.get('qtd_procedimentos', '1') }}">
           <span class="dica">O valor será calculado conforme a espécie, o porte ou o manejo especial.</span>
         </div>
+        {# Indicador visual de etapas: estamos na 1 (Dados); a 2 (Confirmar) vem depois #}
         <div class="etapas-atendimento">
           <span class="etapa ativa"><b>1</b> Dados</span>
           <span class="linha"></span>
           <span class="etapa"><b>2</b> Confirmar</span>
         </div>
       </div>
+      {# Rodapé: cancelar fecha o modal; o outro botão envia o formulário #}
       <div class="modal-rodape">
         <button class="botao claro" type="button" onclick="fecharModal('modal-atendimento')">Cancelar</button>
         <button class="botao primario" type="submit">

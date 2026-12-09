@@ -3,6 +3,12 @@
 **IFPI — Curso TDS — Programação Orientada a Objetos**  
 **Trabalho Final — 2ª Nota**
 
+### Desenvolvedores
+
+- Ana lee de Carvalho Alves
+- Mateus da costa silva
+- Valdeney Sousa Amaral
+
 Sistema web para administrar animais, espécies, raças e atendimentos de uma clínica veterinária. O projeto demonstra os principais pilares da Programação Orientada a Objetos (POO), persistência em banco relacional, separação de responsabilidades e construção de uma interface web com Flask.
 
 ![Tela da aplicação](./_qa_funcional.png)
@@ -50,6 +56,24 @@ Foi escolhida uma interface web com Flask porque:
 - a interface possui dashboard, menu lateral, cards, tabelas e modais;
 - o backend pode ser reutilizado por outra interface, pois as regras de domínio não dependem diretamente das telas.
 
+### 2.3 O projeto cria o banco automaticamente?
+
+Sim. O banco e as tabelas são criados e administrados pela própria aplicação
+Python, conforme exigido nas seções 4.1 e 4.2 do enunciado.
+
+O fluxo é: `main.py` chama `interface/app.py::criar_app()`, que chama
+`database/conexao.py::ConexaoBD.get_conexao()`, que chama
+`database/migrations.py::aplicar_migrations()`. As migrations executam
+`CREATE DATABASE IF NOT EXISTS` e `CREATE TABLE IF NOT EXISTS`.
+
+São criados automaticamente o banco `clinica_veterinaria`, a tabela de controle
+`tb_schemaMigration` e as tabelas `tb_raca`, `tb_especie`, `tb_animal` e
+`tb_atendimento`, incluindo chaves estrangeiras e regras `ON DELETE RESTRICT`.
+
+Importante: a aplicação cria o banco e as tabelas automaticamente, mas o
+servidor MySQL precisa estar instalado e em execução. No ambiente do projeto,
+isso é feito iniciando o módulo MySQL no XAMPP.
+
 ## 3. Estrutura do projeto
 
 ```text
@@ -59,6 +83,7 @@ clinica/
 ├── README.docx                      # documentação em formato Word
 ├── requirements.txt                 # dependências Python
 ├── testes_interface.py              # testes automatizados da interface
+├── testes_modelos.py                # testes unitários sem necessidade do MySQL
 ├── _qa_funcional.png                # imagem de validação da interface
 ├── models/                          # classes de domínio, sem SQL
 │   ├── __init__.py
@@ -167,6 +192,7 @@ Os valores padrão são:
 | `CLINICA_DB_USER` | `root` |
 | `CLINICA_DB_PASS` | vazio |
 | `CLINICA_DB_NAME` | `clinica_veterinaria` |
+| `CLINICA_SECRET_KEY` | chave de desenvolvimento local |
 
 ### Windows PowerShell
 
@@ -176,6 +202,7 @@ $env:CLINICA_DB_PORT="3306"
 $env:CLINICA_DB_USER="root"
 $env:CLINICA_DB_PASS="sua_senha"
 $env:CLINICA_DB_NAME="clinica_veterinaria"
+$env:CLINICA_SECRET_KEY="uma-chave-secreta-longa"
 python main.py
 ```
 
@@ -187,6 +214,7 @@ export CLINICA_DB_PORT=3306
 export CLINICA_DB_USER=root
 export CLINICA_DB_PASS=sua_senha
 export CLINICA_DB_NAME=clinica_veterinaria
+export CLINICA_SECRET_KEY=uma-chave-secreta-longa
 python main.py
 ```
 
@@ -239,6 +267,26 @@ Atendimentos possuem somente **Create** e **Read**. Depois de registrados, não 
 ### 7.5 Tratamento de erros
 
 São tratados campos vazios, idade ou preços inválidos, quantidade de procedimentos menor ou igual a zero, animal sem espécie, registros inexistentes, falhas de conexão, remoções bloqueadas por FK e confirmações de atendimento expiradas ou alteradas.
+
+### 7.6 Conformidade com o PDF do trabalho
+
+| Exigência do enunciado | Implementação | Arquivos principais |
+|---|---|---|
+| Banco criado automaticamente | `CREATE DATABASE IF NOT EXISTS` e migrations versionadas | `database/conexao.py`, `database/migrations.py` |
+| Tabelas e relacionamentos | `tb_especie`, `tb_animal`, `tb_atendimento` e FKs | `database/migrations.py` |
+| Padrão DAO | Repositórios separados por entidade | `database/repo_*.py` |
+| CRUD de animais | Inserir, buscar, listar, atualizar e excluir | `repo_animal.py`, `interface/app.py` |
+| CRUD de espécies | Inserir, buscar, listar, atualizar e excluir | `repo_especie.py`, `interface/app.py` |
+| Atendimento CR | Criação e leitura de histórico imutável | `repo_atendimento.py` |
+| Integridade referencial | Exclusões bloqueadas por `ON DELETE RESTRICT` | `migrations.py`, repositórios |
+| Associação 1:1 | Animal possui uma espécie associada | `models/animal.py` |
+| Associação 1:N | Clínica administra vários animais | `models/clinica.py` |
+| Herança e polimorfismo | `Cao` e `Gato` herdam e sobrescrevem métodos | `models/especie.py` |
+| Interface mínima | Cadastros, edição, remoção, atendimento e histórico | `interface/` |
+| Erros amigáveis | `ValueError`, `ConnectionError`, `flash` e página 500 | `interface/app.py` |
+
+Essa tabela relaciona cada item pedido no PDF com o código que deve ser
+demonstrado na apresentação.
 
 ## 8. Pilares da POO aplicados
 
@@ -317,6 +365,19 @@ python testes_interface.py 5001
 O arquivo `testes_interface.py` faz requisições HTTP e verifica as principais rotas, redirecionamentos, mensagens de sucesso, mensagens de erro, CRUD, filtros, bloqueios de integridade e páginas de erro.
 
 Os testes utilizam requisições que não seguem redirecionamentos para verificar o status real e requisições que seguem redirecionamentos, preservando cookies para verificar mensagens `flash` do Flask.
+
+## 9.1 Testes unitários dos modelos
+
+As regras de cálculo, associação e validação do domínio podem ser testadas sem
+iniciar o MySQL ou o servidor Flask:
+
+```bash
+python -m unittest -v testes_modelos.py
+```
+
+Esses testes verificam o cálculo de espécies genéricas, os acréscimos por porte
+de cães, a taxa de manejo de gatos, o bloqueio de atendimentos sem espécie e a
+validação da quantidade de procedimentos.
 
 ## 10. Fluxo detalhado: HTML, Flask, modelos, DAO e MySQL
 

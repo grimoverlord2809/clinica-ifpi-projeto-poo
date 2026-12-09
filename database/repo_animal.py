@@ -1,4 +1,10 @@
-"""RepositorioAnimal — camada DAO para a entidade Animal (CRUD completo)."""
+"""RepositorioAnimal — camada DAO para a entidade Animal (CRUD completo).
+
+Todo o SQL da tabela ``tb_animal`` fica aqui. Ao ler um animal, o repositório
+também busca sua espécie e raça (tabelas relacionadas) e devolve um objeto
+Animal completo. Erros do banco viram ValueError (regra de negócio) ou
+ConnectionError (falha técnica).
+"""
 
 import pymysql
 
@@ -16,20 +22,27 @@ class RepositorioAnimal:
     RepositorioEspecie.
     """
 
+    # Colunas lidas nos SELECTs.
     COLUNAS = "idAnimal, nome, tutor, idade, idEspecie, idRaca"
 
     def __init__(self, conexao=None, repo_especie=None, repo_raca=None):
+        """Parâmetros opcionais (úteis em testes): conexão e repositórios
+        de espécie/raça; se omitidos, usa os padrões do sistema."""
         self._conn = conexao
         self._repo_especie = repo_especie or RepositorioEspecie(conexao)
         self._repo_raca = repo_raca or RepositorioRaca()
 
     @property
     def conn(self):
+        """Conexão ativa: a injetada no construtor ou a da ConexaoBD."""
         return self._conn or ConexaoBD.get_conexao()
 
     # ------------------------------------------------------------ CREATE
     def inserir(self, animal):
-        """Insere o animal e devolve o objeto com o id gerado."""
+        """Insere o animal e devolve o objeto com o id gerado.
+
+        Erros: ConnectionError se o banco falhar (transação desfeita).
+        """
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
@@ -39,17 +52,24 @@ class RepositorioAnimal:
                     (animal.nome, animal.tutor, animal.idade,
                      animal.especie_id, animal.raca_id),
                 )
-                animal.id = cur.lastrowid
+                animal.id = cur.lastrowid  # id gerado pelo AUTO_INCREMENT
             self.conn.commit()
             return animal
         except pymysql.MySQLError as erro:
-            self.conn.rollback()
+            self.conn.rollback()  # desfaz a transação em caso de erro
             raise ConnectionError(
                 ConexaoBD.tratar_erro_banco(erro)) from erro
 
     # -------------------------------------------------------------- READ
     def _row_para_objeto(self, row, cur=None):
-        """Reconstroi o Animal e sua especie (associacao 1:1)."""
+        """Reconstroi o Animal e sua especie (associacao 1:1).
+
+        Parâmetros: ``row`` - linha do banco (dict); ``cur`` - não usado,
+        mantido por compatibilidade.
+        Retorno: objeto Animal com espécie e raça já carregadas (ou None
+        nesses campos quando não informados).
+        """
+        # Busca a espécie e a raça relacionadas apenas se houver id.
         especie = None
         if row["idEspecie"] is not None:
             especie = self._repo_especie.buscar(row["idEspecie"])
@@ -61,7 +81,10 @@ class RepositorioAnimal:
                       id=row["idAnimal"])
 
     def buscar(self, animal_id):
-        """Busca um animal pelo id; devolve None se nao existir."""
+        """Busca um animal pelo id; devolve None se nao existir.
+
+        Erros: ConnectionError se o banco falhar.
+        """
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
@@ -77,7 +100,10 @@ class RepositorioAnimal:
                 ConexaoBD.tratar_erro_banco(erro)) from erro
 
     def listar(self):
-        """Lista todos os animais, ordenados pelo nome."""
+        """Lista todos os animais, ordenados pelo nome.
+
+        Retorno: lista de objetos Animal (vazia se não houver nenhum).
+        """
         try:
             with self.conn.cursor() as cur:
                 cur.execute(
@@ -90,7 +116,12 @@ class RepositorioAnimal:
 
     # ----------------------------------------------------------- UPDATE
     def atualizar(self, animal):
-        """Atualiza nome, tutor, idade e especie do animal."""
+        """Atualiza nome, tutor, idade, especie e raca do animal.
+
+        Parâmetro: animal - objeto com ``id`` já preenchido.
+        Retorno: o próprio animal.
+        Erros: ValueError (sem id ou id inexistente); ConnectionError.
+        """
         if animal.id is None:
             raise ValueError("Animal sem id nao pode ser atualizado.")
         try:
@@ -102,10 +133,17 @@ class RepositorioAnimal:
                      animal.especie_id, animal.raca_id, animal.id),
                 )
                 alterados = cur.rowcount
+                if alterados == 0:
+                    # MySQL retorna zero também quando o registro existe,
+                    # mas os valores enviados são iguais aos atuais.
+                    cur.execute(
+                        "SELECT idAnimal FROM tb_animal WHERE idAnimal=%s",
+                        (animal.id,),
+                    )
+                    if cur.fetchone() is None:
+                        raise ValueError(
+                            f"Animal {animal.id} nao encontrado para atualizacao.")
             self.conn.commit()
-            if alterados == 0:
-                raise ValueError(
-                    f"Animal {animal.id} nao encontrado para atualizacao.")
             return animal
         except pymysql.MySQLError as erro:
             self.conn.rollback()
@@ -119,12 +157,17 @@ class RepositorioAnimal:
         Requisito 4.5/6: se o animal possuir atendimentos registrados,
         a FK (ON DELETE RESTRICT) impede a remocao e o erro vira
         ValueError com mensagem clara (preserva o historico).
+
+        Parâmetro: animal_id - id do animal a remover.
+        Retorno: True se removeu.
+        Erros: ValueError (não encontrado ou com atendimentos);
+        ConnectionError para outras falhas do banco.
         """
         try:
             with self.conn.cursor() as cur:
                 cur.execute("DELETE FROM tb_animal WHERE idAnimal = %s",
                             (animal_id,))
-                removidos = cur.rowcount
+                removidos = cur.rowcount  # 0 = nenhum registro com esse id
             self.conn.commit()
             if removidos == 0:
                 raise ValueError("Animal nao encontrado.")
@@ -132,6 +175,7 @@ class RepositorioAnimal:
         except pymysql.MySQLError as erro:
             self.conn.rollback()
             if isinstance(erro, pymysql.err.IntegrityError):
+                # Chave estrangeira de tb_atendimento bloqueou a exclusão.
                 raise ValueError(
                     "Nao e possivel remover o animal: ele possui "
                     "atendimentos registrados (historico preservado)."

@@ -1,20 +1,31 @@
 {% extends "base.html" %}
+{#
+  Arquivo: templates/historico.html — rota GET /atendimentos
+  Histórico de atendimentos: filtros (animal, tutor, período), tabela com os
+  registros e um modal de detalhes por atendimento. Também inclui o modal
+  "Novo atendimento". Variáveis: atendimentos, animais e filtros (dicionário
+  com animal_id, tutor, data_inicio, data_fim).
+#}
 {% block titulo %}Atendimentos{% endblock %}
 {% block pagina_topo %}Atendimentos{% endblock %}
 {% block pagina %}Atendimentos{% endblock %}
+{# Botão da faixa azul: abre o modal de novo atendimento (_modal_atendimento.html) #}
 {% block acoes %}
 <button class="botao" type="button" onclick="abrirModal('modal-atendimento')">+ Novo atendimento</button>
 {% endblock %}
 {% block conteudo %}
 
 {# filtros opcionais: animal, tutor e data (valorizado na avaliacao) #}
+{# Formulário GET: os filtros viajam pela URL (?animal_id=...&tutor=...&data_inicio=...&data_fim=...) #}
 <form class="filtros filtros-historico" method="get">
+  {# Descobre o nome do animal filtrado para reexibi-lo no campo de busca (namespace permite alterar dentro do loop) #}
   {% set animal_selecionado = namespace(nome='') %}
   {% for animal in animais %}
     {% if filtros.animal_id == animal.id|string %}
       {% set animal_selecionado.nome = animal.nome %}
     {% endif %}
   {% endfor %}
+  {# Filtro por animal: campo de texto com sugestões + campo oculto com o id (enviado ao servidor) #}
   <div class="campo">
     <label for="f-animal">Animal</label>
     <div class="campo-autocomplete">
@@ -29,6 +40,7 @@
               value="{{ filtros.animal_id }}">
        <div class="autocomplete-list" id="lista-animais-filtro"
             role="listbox" aria-label="Animais para filtro">
+         {# Loop: uma sugestão por animal; data-search é o texto usado na busca #}
          {% for animal in animais %}
          {% set especie_nome = animal.especie.nome if animal.especie else 'sem espécie' %}
          <button type="button" class="autocomplete-opcao"
@@ -43,11 +55,13 @@
        </div>
     </div>
   </div>
+  {# Filtro por nome do tutor #}
   <div class="campo">
     <label for="f-tutor">Tutor</label>
     <input type="text" id="f-tutor" name="tutor" value="{{ filtros.tutor }}"
            placeholder="Nome do tutor">
   </div>
+  {# Filtro por período: data inicial ("De") e final ("Até") #}
   <div class="campo">
     <label for="f-inicio">De</label>
     <input type="date" id="f-inicio" name="data_inicio" value="{{ filtros.data_inicio }}">
@@ -56,12 +70,14 @@
     <label for="f-fim">Até</label>
     <input type="date" id="f-fim" name="data_fim" value="{{ filtros.data_fim }}">
   </div>
+  {# Botões: Filtrar envia o formulário; Limpar recarrega a página sem filtros #}
   <div class="acoes-form">
     <button class="botao primario" type="submit">Filtrar</button>
     <a class="botao claro" href="{{ url_for('historico_atendimentos') }}">Limpar</a>
   </div>
 </form>
 
+{# Condicional: com atendimentos -> tabela; sem resultados -> aviso (else abaixo) #}
 {% if atendimentos %}
 <section class="tabela-painel">
   <div class="tabela-painel-cabecalho">
@@ -91,10 +107,12 @@
         </tr>
       </thead>
       <tbody>
+        {# Loop: uma linha por atendimento #}
         {% for atendimento in atendimentos %}
         <tr>
            <td class="nome-coluna">{{ atendimento.animal.nome }}</td>
            <td>{{ atendimento.animal.tutor }}</td>
+          {# Espécie do animal como etiqueta (ou "Sem espécie") #}
           <td>
             {% if atendimento.animal.especie %}
             <span class="etiqueta {{ atendimento.animal.especie.TIPO }}">
@@ -104,6 +122,7 @@
             <span class="etiqueta sem-especie">Sem espécie</span>
             {% endif %}
            </td>
+           {# Valor total e data do atendimento; o botão "olho" abre o modal de detalhes deste registro #}
            <td>{{ atendimento.qtd_procedimentos }}</td>
            <td><span class="valor-badge">R$ {{ '%.2f' | format(atendimento.valor) }}</span></td>
            <td class="data-coluna">{{ atendimento.data_formatada }}</td>
@@ -121,9 +140,12 @@
   </div>
 </section>
 {% else %}
+{# Nenhum resultado (sem registros ou filtros muito restritivos) #}
 <div class="vazio">Nenhum atendimento encontrado com esses filtros.</div>
 {% endif %}
 
+{# ---------------- modais de detalhes ---------------- #}
+{# Loop: um modal oculto por atendimento, aberto pelo botão da tabela #}
 {% if atendimentos %}
   {% for atendimento in atendimentos %}
   <div class="modal" id="modal-detalhes-{{ atendimento.id }}">
@@ -154,6 +176,7 @@
           <li><span>Procedimentos</span><strong>{{ atendimento.qtd_procedimentos }}</strong></li>
           <li class="destaque"><span>Valor pago</span><strong>R$ {{ '%.2f' | format(atendimento.valor) }}</strong></li>
         </ul>
+        {# imprimir_detalhes() é polimórfico: o texto muda conforme a espécie (genérica, cão, gato) #}
         {% if atendimento.animal.especie %}
         <p class="detalhe-polimorfico">
           {{ atendimento.animal.especie.imprimir_detalhes(atendimento) }}
@@ -169,6 +192,7 @@
   {% endfor %}
 {% endif %}
 
+{# Inclui o modal parcial de novo atendimento (etapa 1) #}
 {% include '_modal_atendimento.html' %}
 
 {% endblock %}

@@ -1,4 +1,5 @@
-"""Aplicacao web Flask — interface do Sistema de Gerenciamento da Clinica Veterinaria.
+"""Arquivo: interface/app.py
+Aplicacao web Flask — interface do Sistema de Gerenciamento da Clinica Veterinaria.
 
 Atende a secao 5 do trabalho (interface web: Flask + Jinja2), com layout
 de dashboard (menu lateral) e cadastros em modal:
@@ -6,6 +7,11 @@ de dashboard (menu lateral) e cadastros em modal:
   5.3 atendimento                5.4 historico de atendimentos
   5.5 tratamento de erros na interface (mensagens claras, sem traceback)
 """
+
+# Recursos do Flask usados pelas rotas, pelos formulários e pelas mensagens
+# exibidas na interface.
+import os
+from datetime import datetime
 
 from flask import (Flask, flash, redirect, render_template, request,
                    session, url_for)
@@ -21,38 +27,67 @@ from models.clinica import Clinica
 from models.especie import Cao, Especie, Gato
 
 app = Flask(__name__)
-app.secret_key = "clinica-veterinaria-ifpi-poo"  # necessario para flash
+# A chave permite que o Flask mantenha mensagens flash e dados temporários
+# da sessão entre uma requisição e outra.
+app.secret_key = os.environ.get(
+    "CLINICA_SECRET_KEY", "chave-desenvolvimento-clinica-ifpi")
 
-# --------------------------------------------------------------- wiring
+# --------------------------------------------------------------- dependencias
+# Os repositórios concentram o acesso ao banco. As instâncias são compartilhadas
+# pelas rotas para preservar a separação entre interface e persistência.
 repo_especie = RepositorioEspecie()
 repo_raca = RepositorioRaca()
 repo_animal = RepositorioAnimal(repo_especie=repo_especie, repo_raca=repo_raca)
 repo_atendimento = RepositorioAtendimento(repo_animal=repo_animal)
+# Clinica reúne operações de negócio relacionadas aos animais.
 clinica = Clinica("Clinica Veterinaria IFPI", repo_animal)
 
+# Opções utilizadas pelos formulários de cadastro de espécies e animais.
 OPCOES_ESPECIE = [
     ("especie", "Espécie genérica"),
     ("cao", "Cão"),
     ("gato", "Gato"),
 ]
+# Portes possíveis para cães (usados no <select> do formulário de espécie).
 PORTES = ["pequeno", "medio", "grande"]
 
 
 def tratar_erro(erro):
-    """Converte excecoes em mensagens claras (5.5) sem traceback."""
+    """Converte exceções em mensagens claras (5.5) sem traceback.
+
+    A mensagem é enviada com flash() na categoria "erro" e aparece na
+    próxima página renderizada (ver base.html).
+    """
+    # Erros previstos podem ser apresentados diretamente ao usuário.
     if isinstance(erro, (ValueError, ConnectionError)):
         flash(str(erro), "erro")
-    else:  # erro inesperado: nao vaza traceback para o usuario
+    else:
+        # Erros inesperados são registrados para diagnóstico, mas o traceback
+        # não é exposto na página.
         app.logger.exception("Erro inesperado")
         flash(f"Erro inesperado: {type(erro).__name__}", "erro")
 
 
 def _inteiro(texto, rotulo):
-    """Converte texto em inteiro com mensagem clara (sem 'invalid literal')."""
+    """Converte um campo de formulário em inteiro com mensagem clara."""
     try:
         return int(str(texto).strip())
     except (TypeError, ValueError):
         raise ValueError(f"{rotulo} invalido: informe um numero inteiro.")
+
+
+def _data_filtro(texto, rotulo):
+    """Valida uma data ISO recebida pelo filtro do histórico."""
+    texto = str(texto or "").strip()
+    if not texto:
+        return None
+    try:
+        datetime.strptime(texto, "%Y-%m-%d")
+    except ValueError as erro:
+        raise ValueError(
+            f"{rotulo} invalida: use uma data no formato AAAA-MM-DD."
+        ) from erro
+    return texto
 
 
 def _composicao_valor_atendimento(animal, qtd_procedimentos, valor_total):
@@ -62,6 +97,7 @@ def _composicao_valor_atendimento(animal, qtd_procedimentos, valor_total):
     espécie. Esta função apenas organiza os mesmos valores para explicar ao
     usuário como o total foi formado.
     """
+    # Os valores são separados para que a tela mostre como o total foi obtido.
     especie = animal.especie
     consulta_base = float(especie.valor_consulta)
     valor_unitario = float(especie.valor_procedimento)
@@ -91,10 +127,17 @@ def _composicao_valor_atendimento(animal, qtd_procedimentos, valor_total):
 # ---------------------------------------------------------- paginas base
 @app.route("/")
 def index():
+    """Rota: GET /  — página inicial (dashboard).
+
+    Mostra os totais de animais, espécies e atendimentos.
+    Renderiza: index.html. Se o banco falhar, mostra erro e totais zerados.
+    """
     try:
+        # O dashboard mostra apenas contagens; os dados completos ficam nas
+        # páginas específicas de animais, espécies e atendimentos.
         total_animais = len(repo_animal.listar())
         total_especies = len(repo_especie.listar())
-        total_atendimentos = len(repo_atendimento.listar())
+        total_atendimentos = repo_atendimento.contar()
     except (ValueError, ConnectionError) as erro:
         tratar_erro(erro)
         total_animais = total_especies = total_atendimentos = 0
@@ -133,10 +176,16 @@ def _listar_animais_page(modal=None, form_action=None, valores=None,
 # ------------------------------------------------------- 5.1 animais
 @app.route("/animais")
 def listar_animais():
+    """Rota: GET /animais?busca=texto — lista os animais.
+
+    O parâmetro opcional "busca" filtra por nome, tutor, espécie ou raça.
+    Renderiza: animais.html (via _listar_animais_page).
+    """
     return _listar_animais_page(busca=request.args.get("busca", ""))
 
 
 def _especie_do_form(form):
+    """Obtém a espécie selecionada no formulário de animal."""
     especie_id = form.get("especie_id", "")
     if especie_id:
         especie = repo_especie.buscar(_inteiro(especie_id, "Especie"))
@@ -159,9 +208,17 @@ def _raca_do_form(form, especie):
 
 @app.route("/animais/novo", methods=["GET", "POST"])
 def novo_animal():
+    """Rota: GET/POST /animais/novo — cadastro de animal.
+
+    GET: mostra a lista de animais com o modal de cadastro aberto.
+    POST: valida e grava o animal; em sucesso redireciona para /animais
+    com mensagem; em erro reabre o modal mantendo o que foi digitado.
+    """
     valores = {}
     if request.method == "POST":
         try:
+            # A espécie e a raça são resolvidas antes da criação do animal para
+            # validar os vínculos e reaproveitar raças já existentes.
             especie = _especie_do_form(request.form)
             animal = Animal(nome=request.form.get("nome", ""),
                             tutor=request.form.get("tutor", ""),
@@ -181,12 +238,20 @@ def novo_animal():
 
 @app.route("/animais/<int:animal_id>/editar", methods=["GET", "POST"])
 def editar_animal(animal_id):
+    """Rota: GET/POST /animais/<animal_id>/editar — edição de animal.
+
+    GET: abre o modal de edição preenchido com os dados atuais.
+    POST: grava as alterações e redireciona para /animais; em erro,
+    reabre o modal com os valores digitados.
+    """
     valores = {}
     try:
         animal = clinica.buscar_animal(animal_id)
         if animal is None:
             raise ValueError("Animal nao encontrado.")
         if request.method == "POST":
+            # Atualiza os campos enviados e mantém a mesma validação do
+            # cadastro, inclusive para espécie e raça.
             try:
                 animal.nome = request.form.get("nome", "")
                 animal.tutor = request.form.get("tutor", "")
@@ -216,6 +281,11 @@ def editar_animal(animal_id):
 
 @app.route("/animais/<int:animal_id>/remover", methods=["POST"])
 def remover_animal(animal_id):
+    """Rota: POST /animais/<animal_id>/remover — exclui um animal.
+
+    Respeita as restrições do banco (ex.: animal com atendimentos não pode
+    ser removido). Sempre redireciona para /animais com uma mensagem.
+    """
     try:
         clinica.remover_animal(animal_id)
         flash("Animal removido com sucesso!", "ok")
@@ -240,6 +310,7 @@ def _listar_especies_page(modal=None, form_action=None, valores=None):
 
 @app.route("/especies")
 def listar_especies():
+    """Rota: GET /especies — lista as espécies. Renderiza especies.html."""
     return _listar_especies_page()
 
 
@@ -262,6 +333,12 @@ def _especie_do_form_especie(form, especie_id=None):
 
 @app.route("/especies/nova", methods=["GET", "POST"])
 def nova_especie():
+    """Rota: GET/POST /especies/nova — cadastro de espécie.
+
+    GET: lista com o modal de cadastro aberto.
+    POST: grava a espécie (genérica, cão ou gato) e redireciona para
+    /especies; em erro reabre o modal com os dados digitados.
+    """
     valores = {}
     if request.method == "POST":
         try:
@@ -279,6 +356,12 @@ def nova_especie():
 
 @app.route("/especies/<int:especie_id>/editar", methods=["GET", "POST"])
 def editar_especie(especie_id):
+    """Rota: GET/POST /especies/<especie_id>/editar — edição de espécie.
+
+    GET: abre o modal de edição preenchido (o tipo não pode ser mudado).
+    POST: atualiza a espécie e redireciona para /especies; em erro,
+    reabre o modal com os valores digitados.
+    """
     valores = {}
     try:
         especie = repo_especie.buscar(especie_id)
@@ -316,6 +399,11 @@ def editar_especie(especie_id):
 
 @app.route("/especies/<int:especie_id>/remover", methods=["POST"])
 def remover_especie(especie_id):
+    """Rota: POST /especies/<especie_id>/remover — exclui uma espécie.
+
+    Só funciona se nenhum animal usar a espécie. Redireciona para
+    /especies com mensagem de sucesso ou erro.
+    """
     try:
         repo_especie.excluir(especie_id)
         flash("Especie removida com sucesso!", "ok")
@@ -327,6 +415,7 @@ def remover_especie(especie_id):
 # ----------------------------------------------------- 5.3 atendimento
 def _pagina_atendimento(valores=None, atendimento=None, animal=None,
                         composicao=None):
+    """Renderiza o formulário de atendimento e sua eventual prévia."""
     try:
         animais = clinica.listar_animais()
     except (ValueError, ConnectionError) as erro:
@@ -341,6 +430,12 @@ def _pagina_atendimento(valores=None, atendimento=None, animal=None,
 
 @app.route("/atendimentos/novo", methods=["GET", "POST"])
 def novo_atendimento():
+    """Rota: GET/POST /atendimentos/novo — novo atendimento (2 etapas).
+
+    GET: mostra o formulário (e limpa qualquer prévia pendente da sessão).
+    POST: calcula o valor e renderiza atendimento_form.html com a tela de
+    confirmação; NADA é gravado ainda (ver registrar_atendimento).
+    """
     if request.method == "POST":
         valores = {"animal_id": request.form.get("animal_id", ""),
                    "qtd_procedimentos":
@@ -353,15 +448,14 @@ def novo_atendimento():
             if animal is None:
                 raise ValueError("Animal nao encontrado.")
 
-            # valida regras ANTES de registrar (qtd > 0 e especie existente)
-            # e calcula o valor de forma polimorfica pela especie
+            # Valida as regras antes de registrar (quantidade positiva e
+            # espécie existente) e calcula o valor de forma polimórfica.
             atendimento = animal.realizar_atendimento(qtd)
             composicao = _composicao_valor_atendimento(
                 animal, qtd, atendimento.valor)
 
-            # Guarda a prévia na sessão. O valor exibido na confirmação será
-            # exatamente o valor persistido, mesmo que a tabela de espécie
-            # seja alterada antes do clique final.
+            # Guarda a prévia na sessão. O valor confirmado será exatamente o
+            # valor persistido, mesmo que a espécie mude antes do clique final.
             session["atendimento_pendente"] = {
                 "animal_id": animal.id,
                 "especie_id": animal.especie_id,
@@ -369,7 +463,7 @@ def novo_atendimento():
                 "valor": float(atendimento.valor),
             }
 
-            # 5.3: exibe o valor total e pede CONFIRMACAO antes de registrar
+            # O atendimento só é salvo após o usuário confirmar o valor.
             return _pagina_atendimento(valores=valores,
                                        atendimento=atendimento, animal=animal,
                                        composicao=composicao)
@@ -383,6 +477,12 @@ def novo_atendimento():
 
 @app.route("/atendimentos/registrar", methods=["POST"])
 def registrar_atendimento():
+    """Rota: POST /atendimentos/registrar — grava o atendimento confirmado.
+
+    Confere se os dados batem com a prévia guardada na sessão. Em sucesso
+    redireciona para o histórico (/atendimentos); em erro volta para
+    /atendimentos/novo com mensagem.
+    """
     try:
         animal_id = _inteiro(request.form.get("animal_id", 0), "Animal")
         qtd = _inteiro(request.form.get("qtd_procedimentos", 0),
@@ -408,8 +508,8 @@ def registrar_atendimento():
                 "A especie do animal foi alterada. Calcule o valor "
                 "novamente antes de confirmar.")
 
-        # Mantem as validacoes de dominio (quantidade positiva e especie),
-        # mas usa o valor da previa para impedir divergencia entre tela e BD.
+        # Mantém as validações de domínio, mas usa o valor da prévia para
+        # impedir divergência entre o que foi mostrado e o que será gravado.
         animal.realizar_atendimento(qtd)
         atendimento = Atendimento(
             animal=animal,
@@ -431,13 +531,20 @@ def registrar_atendimento():
 # ------------------------------------------- 5.4 historico (com filtros)
 @app.route("/atendimentos")
 def historico_atendimentos():
-    # filtros opcionais: animal, tutor e data (valorizados na avaliacao)
+    """Rota: GET /atendimentos — histórico de atendimentos.
+
+    Filtros opcionais na URL: animal_id, tutor, data_inicio e data_fim
+    (AAAA-MM-DD). Renderiza historico.html.
+    """
+    # Os filtros são opcionais e chegam pela query string da URL.
     animal_id = request.args.get("animal_id", "").strip()
     tutor = request.args.get("tutor", "").strip()
     data_inicio = request.args.get("data_inicio", "").strip()
     data_fim = request.args.get("data_fim", "").strip()
 
-    if animal_id:  # entrada invalida no filtro -> mensagem clara
+    if animal_id:
+        # Entrada inválida no filtro não interrompe a página: é substituída
+        # por um filtro vazio e uma mensagem clara é exibida ao usuário.
         try:
             int(animal_id)
         except ValueError:
@@ -445,11 +552,17 @@ def historico_atendimentos():
             animal_id = ""
 
     try:
+        data_inicio_sql = _data_filtro(data_inicio, "Data inicial")
+        data_fim_sql = _data_filtro(data_fim, "Data final")
+        if (data_inicio_sql and data_fim_sql and
+                data_inicio_sql > data_fim_sql):
+            raise ValueError(
+                "A data inicial nao pode ser posterior a data final.")
         atendimentos = repo_atendimento.listar(
             animal_id=int(animal_id) if animal_id else None,
             tutor=tutor or None,
-            data_inicio=data_inicio or None,
-            data_fim=data_fim or None,
+            data_inicio=data_inicio_sql,
+            data_fim=data_fim_sql,
         )
         animais = clinica.listar_animais()
     except (ValueError, ConnectionError, TypeError) as erro:
@@ -466,13 +579,15 @@ def historico_atendimentos():
 # ------------------------------------------------- 5.5 tratamento de erros
 @app.errorhandler(404)
 def pagina_nao_encontrada(erro):
+    """Tratador de erro HTTP 404 (URL inexistente): renderiza erro.html."""
     return render_template("erro.html", codigo=404,
                            mensagem="Pagina nao encontrada."), 404
 
 
 @app.errorhandler(500)
 def erro_interno(erro):
-    # sem rastreamento (traceback) para o usuario
+    """Tratador de erro HTTP 500 (falha interna): renderiza erro.html."""
+    # O traceback fica apenas nos logs do servidor, nunca na resposta HTML.
     return render_template(
         "erro.html", codigo=500,
         mensagem="Erro interno. Verifique o banco de dados (MySQL/XAMPP)."

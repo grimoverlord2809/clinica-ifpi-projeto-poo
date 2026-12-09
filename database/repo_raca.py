@@ -1,4 +1,8 @@
-"""DAO de raças: cria/recupera raças reais informadas no cadastro de animal."""
+"""DAO de raças: cria/recupera raças reais informadas no cadastro de animal.
+
+DAO = classe que isola o acesso ao banco. Aqui ficam as consultas SQL da
+tabela ``tb_raca``; o resto do sistema recebe objetos ``Raca``.
+"""
 
 import pymysql
 
@@ -11,11 +15,19 @@ class RepositorioRaca:
 
     @property
     def conn(self):
+        """Conexão ativa com o banco (obtida da ConexaoBD singleton)."""
         return ConexaoBD.get_conexao()
 
     def buscar(self, raca_id):
+        """Busca uma raça pelo id.
+
+        Parâmetro: raca_id - identificador (idRaca) da raça.
+        Retorno: objeto Raca, ou None se não existir.
+        Erros: ConnectionError com mensagem amigável se o banco falhar.
+        """
         try:
             with self.conn.cursor() as cur:
+                # %s é um parâmetro: o driver o escapa, evitando SQL injection.
                 cur.execute(
                     "SELECT idRaca, nome, tipo, porte FROM tb_raca "
                     "WHERE idRaca=%s",
@@ -34,13 +46,20 @@ class RepositorioRaca:
         considera nome e tipo antes de comparar o porte: cadastrar "Labrador"
         como grande e depois como pequeno gera erro, em vez de criar duas
         raças com o mesmo nome.
+
+        Parâmetros: nome e tipo ('cao', 'gato' ou 'especie') da raça; porte
+        opcional.
+        Retorno: Raca existente ou recém-criada (com id).
+        Erros: ValueError se a raça já existe com outro porte;
+        ConnectionError se o banco falhar (a transação é desfeita).
         """
-        raca = Raca(nome, tipo, porte)
+        raca = Raca(nome, tipo, porte)  # normaliza/valida os dados
         try:
             with self.conn.cursor() as cur:
+                # Procura primeiro por nome+tipo (sem o porte) para detectar conflito.
                 cur.execute(
                     "SELECT idRaca, nome, tipo, porte FROM tb_raca "
-                    "WHERE nome=%s AND tipo=%s ORDER BY id",
+                    "WHERE nome=%s AND tipo=%s ORDER BY idRaca",
                     (raca.nome, raca.tipo),
                 )
                 rows = cur.fetchall()
@@ -57,14 +76,15 @@ class RepositorioRaca:
                         )
                     return Raca(row["nome"], row["tipo"], row["porte"],
                                 row["idRaca"])
+                # Não existe: cria a raça nova.
                 cur.execute(
                     "INSERT INTO tb_raca (nome, tipo, porte) "
                     "VALUES (%s,%s,%s)",
                     (raca.nome, raca.tipo, raca.porte),
                 )
-                raca.id = cur.lastrowid
-            self.conn.commit()
+                raca.id = cur.lastrowid  # id gerado pelo AUTO_INCREMENT
+            self.conn.commit()  # confirma a inclusão
             return raca
         except pymysql.MySQLError as erro:
-            self.conn.rollback()
+            self.conn.rollback()  # desfaz qualquer alteração pendente
             raise ConnectionError(ConexaoBD.tratar_erro_banco(erro)) from erro
